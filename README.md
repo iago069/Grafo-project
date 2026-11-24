@@ -48,7 +48,7 @@
 - Arrastar com o mouse ou mover com as setas do teclado. Ao arrastar, **guias de alinhamento** aparecem quando a borda ou o centro do equipamento se alinha com outro, e ele "gruda" na posição (segure **Alt** para mover livre).
 - **Seleção de vários equipamentos**: `Shift`/`Ctrl` + clique soma ou tira; `Shift` + arrastar numa área vazia desenha um retângulo; `Ctrl+A` seleciona tudo. Os selecionados andam juntos (mouse ou setas), e uma barra mostra **Duplicar**, **Copiar** e **Excluir**.
 - **Copiar e colar** (`Ctrl+C` / `Ctrl+V`, ou `Ctrl+D` para duplicar): as cópias ganham nomes novos ("SW-CORE (cópia)"), levam junto os cabos entre elas e respeitam o limite de 35. Dá para colar em outro projeto.
-- **Anotações**: caixas de texto livres no diagrama ("aguardando instalação", "cliente X"), em 5 cores. Botão **Anotação** cria no centro da tela; duplo clique edita; arrastar move. Saem no PDF, PNG, SVG e no link compartilhado.
+- **Anotações**: caixas de texto livres no diagrama ("aguardando instalação", "cliente X"), em 5 cores. Botão **Anotação** cria no centro da tela; duplo clique edita; arrastar move; o **×** no canto (ao passar o mouse) ou `Delete` apaga. Saem no PDF, PNG, SVG e no link compartilhado.
 - **Editar em lista**: todos os equipamentos e cabos numa tabela, com filtro.
 - **Limpar…**: remove tudo, só os cabos, ou os equipamentos de um tipo, grupo ou status.
 - Desfazer / refazer (`Ctrl+Z` / `Ctrl+Y`).
@@ -102,7 +102,7 @@ Esqueceu a senha? Na tela de login, clique em **Esqueci minha senha** e siga o l
 | Arrastando | `Alt` | Mover livre, sem grudar nas guias de alinhamento |
 | Equipamento selecionado | `Enter` / `F2` | Abrir o editor |
 | Equipamento selecionado | `←` `↑` `→` `↓` | Mover a seleção 10 px (`Shift` + seta: 50 px) |
-| Anotação | duplo clique / `Enter` · `Ctrl+Enter` na janela | Editar · salvar |
+| Anotação | duplo clique / `Enter` · `Ctrl+Enter` na janela · `Delete` | Editar · salvar · apagar |
 | Cabo selecionado | `Enter` / `F2` | Abrir o editor |
 | Busca | `Enter` / `Shift+Enter` | Próximo / anterior resultado |
 | Busca | `Esc` | Limpar a busca |

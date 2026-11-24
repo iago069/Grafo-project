@@ -7,7 +7,9 @@
 // - porta com descrição "aeN" faz parte da LAG aeN; a descrição da LAG diz o destino;
 // - Grafana e "show interfaces" mandam; NetBox e LLDP só completam o vizinho e a
 //   porta do outro lado (porta que só existe no NetBox entra tracejada);
-// - porta sem descrição e sem vizinho vira nota, não equipamento.
+// - porta sem descrição e sem vizinho não vira equipamento nem nota no desenho
+//   (só aparece na revisão);
+// - porta DOWN com descrição vira cabo (vermelho tracejado, "DOWN" no rótulo).
 (function () {
   "use strict";
 
@@ -134,7 +136,7 @@
   //   ten-gigabit-ethernet-1/1/2 / OLT34_XE0/0 / UP
   // A descrição diz o vizinho e a porta dele: "ENLACE_POP-SXH03_DISTR-51_XE2" →
   // POP-SXH03_DISTR-51, porta XE2; "UPLINK_CORE_TPR_06_XE_0_0_34" → CORE_TPR_06, xe-0/0/34.
-  // "Sem alias", ou porta DOWN, vira nota (não inventa equipamento de enlace parado).
+  // "Sem alias" fica de fora; porta DOWN com descrição vira cabo DOWN.
   var RE_PORTA_BLOCO = /^((?:hundred|forty|twenty-five|ten)-)?gigabit-ethernet[-\s]?\d+(?:\/\d+)+$|^(?:tengigabitethernet|gigabitethernet|xgigabitethernet|ethernet|eth|gi|te|xe|ge)[-\s]?\d+(?:\/\d+)+$/i;
   function vizinhoDaDescricao(desc) {
     var d = limpar(desc).replace(/^(?:enlace|uplink|downlink|link|router)[_\s-]+/i, "");
@@ -156,8 +158,7 @@
       if (l[j] && /^(up|down)$/i.test(l[j])) status = l[j].toLowerCase() === "down" ? "offline" : "online";
       var reg = { porta: l[i], velocidade: "", lag: "", desc: "", fonte: "blocos", status: status || "online" };
       if (desc && !/^sem\s+(alias|descri)/i.test(desc)) {
-        if (reg.status === "offline") reg.notaDesc = desc;
-        else { var v = vizinhoDaDescricao(desc); reg.desc = desc; reg.vizinho = v.vizinho; reg.vizinhoPalpite = true; if (v.portaVizinho) reg.portaVizinho = v.portaVizinho; }
+        var v = vizinhoDaDescricao(desc); reg.desc = desc; reg.vizinho = v.vizinho; reg.vizinhoPalpite = true; if (v.portaVizinho) reg.portaVizinho = v.portaVizinho;
       }
       regs.push(reg);
     }
@@ -180,10 +181,13 @@
         return;
       }
       var d = /^(\S+)\s+(up|down)\s+(.*)$/i.exec(l);
-      if (d && /\d/.test(d[1]) && /\//.test(d[1])) {
+      // (não é linha do Junos "porta up down descrição": essa o lerDescricoes lê)
+      if (d && /\d/.test(d[1]) && /\//.test(d[1]) && !/^(up|down)\s/i.test(limpar(d[3]))) {
         var resto = limpar(d[3]);
         var r2 = { porta: d[1], velocidade: "", lag: "", desc: "", fonte: "setas", status: /down/i.test(d[2]) ? "offline" : "online" };
-        if (resto && !/^sem\s+(alias|descri)/i.test(resto)) r2.notaDesc = resto;
+        if (resto && !/^sem\s+(alias|descri)/i.test(resto)) {
+          var vd = vizinhoDaDescricao(resto); r2.desc = resto; r2.vizinho = vd.vizinho; r2.vizinhoPalpite = true; if (vd.portaVizinho) r2.portaVizinho = vd.portaVizinho;
+        }
         regs.push(r2);
       }
     });
@@ -271,7 +275,7 @@
 
     var centro = limpar(nomeCentro) || "Equipamento central";
     var usados = {}, idCentro = idDe(centro, usados);
-    var vizinhos = {}, ordemViz = [], cabos = [], notas = [], semDestinoPorLag = {};
+    var vizinhos = {}, ordemViz = [], cabos = [], notas = [], semDescricao = [], semDestinoPorLag = {};
 
     function vizinhoPara(nome) {
       var chave = nome.toLowerCase();
@@ -285,21 +289,21 @@
       var descDestino = (lag && lag.desc) || p.desc || "";
       var nomeViz = p.vizinho || (lag && lag.vizinho) || descDestino;
       var soNetbox = temPrincipal && p.fontes.indexOf("grafana") < 0 && p.fontes.indexOf("junos") < 0 && p.fontes.indexOf("blocos") < 0 && p.fontes.indexOf("setas") < 0 && p.fontes.indexOf("ia") < 0;
-      if (p.notaDesc && !p.vizinho) { notas.push(portaCurta(p.porta) + ": " + p.notaDesc + " (DOWN)"); return; }
       if (!nomeViz) {
         if (lag) (semDestinoPorLag[lag.porta] = semDestinoPorLag[lag.porta] || []).push(portaCurta(p.porta));
-        else notas.push(portaCurta(p.porta) + ": " + (p.status === "offline" ? "offline" : "online") + ", sem descrição e sem vizinho");
+        else semDescricao.push(portaCurta(p.porta) + (p.status === "offline" ? " (DOWN)" : ""));
         return;
       }
+      var down = p.status === "offline";
       var v = vizinhoPara(nomeViz);
       var velocidade = p.velocidade || velocidadePorNome(p.porta);
       var rotulo = lag ? "LAG " + lag.porta + (descDestino ? " (" + descDestino + ")" : "") : (descDestino || "Enlace");
       cabos.push({
         de: idCentro, para: v.id, saida: portaCurta(p.porta), chegada: p.portaVizinho ? portaCurta(p.portaVizinho) : "?",
-        tipo: soNetbox ? corta(rotulo, 28) + " · só NetBox" : corta(rotulo, 40), potencia: velocidade || "1G",
-        grossura: /100G/.test(velocidade) ? 6 : /40G/.test(velocidade) ? 4 : 3, cor: "#5A7284",
-        estilo: soNetbox ? "dashed" : "solid",
-        _vizinho: v.nome, _confirmado: !!p.portaVizinho, _soNetbox: soNetbox
+        tipo: soNetbox ? corta(rotulo, 28) + " · só NetBox" : down ? corta(rotulo, 32) + " · DOWN" : corta(rotulo, 40), potencia: velocidade || "1G",
+        grossura: /100G/.test(velocidade) ? 6 : /40G/.test(velocidade) ? 4 : 3, cor: down ? "#C2413A" : "#5A7284",
+        estilo: soNetbox || down ? "dashed" : "solid",
+        _vizinho: v.nome, _confirmado: !!p.portaVizinho, _soNetbox: soNetbox, _down: down
       });
     });
     Object.keys(semDestinoPorLag).forEach(function (l) { notas.push(l + " = " + semDestinoPorLag[l].join(", ") + " (LAG sem descrição e sem vizinho)"); });
@@ -323,6 +327,7 @@
       centro: centro,
       cabos: cabos,
       notas: notas,
+      semDescricao: semDescricao,
       projeto: function (selecionados) {
         var usar = cabos.filter(function (_, i) { return !selecionados || selecionados[i]; });
         var ids = {}; ids[idCentro] = true;
@@ -544,14 +549,15 @@
     var confirmadas = leitura.cabos.filter(function (c) { return c._confirmado; }).length;
     fundo.querySelector("[data-leitor-resumo]").innerHTML = "Lido de: <strong>" + leitura.formatos.map(function (f) { return esc(NOMES_FORMATO[f]); }).join(", ") + "</strong> · " +
       leitura.cabos.length + " cabos para " + Object.keys(porViz).length + " equipamentos · " + confirmadas + " com a porta do outro lado" +
+      (leitura.cabos.some(function (c) { return c._down; }) ? " · " + leitura.cabos.filter(function (c) { return c._down; }).length + " DOWN" : "") +
       (leitura.notas.length ? " · " + leitura.notas.length + " notas" : "");
     fundo.querySelector("[data-leitor-lista]").innerHTML = Object.keys(porViz).map(function (nome) {
       return '<div class="leitor-grupo"><strong>' + esc(nome) + '</strong>' + porViz[nome].map(function (i) {
         var c = leitura.cabos[i];
         return '<label class="leitor-cabo' + (c._soNetbox ? " so-netbox" : "") + (c._confirmado ? "" : " sem-ponta") + '"><input type="checkbox" checked data-leitor-cabo="' + i + '">' +
-          '<code>' + esc(c.saida) + '</code><span>→</span><code>' + esc(c.chegada) + '</code><em>' + esc(c.tipo) + ' · ' + esc(c.potencia) + '</em></label>';
+          '<code>' + esc(c.saida) + '</code><span>→</span><code>' + esc(c.chegada) + '</code>' + (c._down ? '<b class="leitor-down">DOWN</b>' : "") + '<em>' + esc(c.tipo) + ' · ' + esc(c.potencia) + '</em></label>';
       }).join("") + '</div>';
-    }).join("") + (leitura.notas.length ? '<div class="leitor-grupo leitor-notas"><strong>Notas</strong>' + leitura.notas.map(function (n) { return '<span>' + esc(n) + '</span>'; }).join("") + '</div>' : "");
+    }).join("") + (leitura.semDescricao.length ? '<div class="leitor-grupo leitor-notas"><strong>Sem descrição (ficam fora do desenho)</strong><span>' + esc(leitura.semDescricao.join(", ")) + '</span></div>' : "") + (leitura.notas.length ? '<div class="leitor-grupo leitor-notas"><strong>Notas</strong>' + leitura.notas.map(function (n) { return '<span>' + esc(n) + '</span>'; }).join("") + '</div>' : "");
     passoColar.hidden = true; passoRevisar.hidden = false;
   });
   fundo.querySelector("[data-leitor-voltar]").addEventListener("click", function () { passoColar.hidden = false; passoRevisar.hidden = true; fundo.querySelector("[data-leitor-comparacao]").hidden = true; });

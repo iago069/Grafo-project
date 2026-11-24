@@ -57,7 +57,7 @@ async function ler(pagina, texto, nome) {
   await pagina.waitForSelector('[data-passo="revisar"]:not([hidden])', { timeout: 5000 });
 }
 
-for (const [nome, texto, portas] of [["lista em blocos", BLOCOS, 4], ["NetBox", NETBOX, 4]]) {
+for (const [nome, texto, portas] of [["lista em blocos", BLOCOS, 5], ["NetBox", NETBOX, 4]]) {
   test("lê " + nome + " do Datacom e mostra as portas como XE", async () => {
     const pagina = await abrirPagina(navegador, site);
     await esperarDiagrama(pagina);
@@ -83,8 +83,11 @@ test("lê a lista com seta (XE1/1/1  UP  → vizinho  porta), com LAG e portas D
   const pagina = await abrirPagina(navegador, site);
   await esperarDiagrama(pagina);
   await ler(pagina, texto, "DISTR-TPR");
-  assert.equal(await pagina.locator("[data-leitor-cabo]").count(), 4);
-  assert.match(await pagina.textContent("[data-leitor-lista]"), /core-tpr-06[\s\S]*xe-0\/0\/34/);
+  assert.equal(await pagina.locator("[data-leitor-cabo]").count(), 5, "a porta DOWN com descrição também vira cabo");
+  const lista = await pagina.textContent("[data-leitor-lista]");
+  assert.match(lista, /core-tpr-06[\s\S]*xe-0\/0\/34/);
+  assert.match(lista, /ANTIGO-LINK-CBORGES[\s\S]*XE1\/1\/22[\s\S]*DOWN/);
+  assert.match(lista, /Sem descrição[\s\S]*XE1\/1\/16 \(DOWN\)/);
   assert.deepEqual(pagina.erros, []);
   await pagina.context().close();
 });
@@ -100,6 +103,26 @@ test("colar uma lista de portas no diagrama abre o Gerar a partir de texto já c
   }, BLOCOS);
   await pagina.waitForSelector(".leitor-fundo:not([hidden])");
   assert.match(await pagina.inputValue("[data-leitor-texto]"), /ten-gigabit-ethernet-1\/1\/1/);
+  assert.deepEqual(pagina.erros, []);
+  await pagina.context().close();
+});
+
+test("nota no diagrama: o × apaga num clique, Delete também", async () => {
+  const projetos = { "Com notas": { equipamentos: [{ id: "a", nome: "SW-1", tipo: "Switch" }], conexoes: [],
+    anotacoes: [{ id: "n1", texto: "GE1/1/11: offline, sem descrição e sem vizinho", x: 10, y: 10, cor: "#FFF3B0" },
+      { id: "n2", texto: "GE1/1/12: offline, sem descrição e sem vizinho", x: 10, y: 80, cor: "#FFF3B0" }] } };
+  const pagina = await abrirPagina(navegador, site, { projetos });
+  await esperarDiagrama(pagina);
+  await pagina.waitForSelector('#canvas g.anotacao[data-anotacao="n1"] .anotacao-apagar', { state: "attached" });
+  await pagina.hover('#canvas g.anotacao[data-anotacao="n1"] rect');
+  await pagina.click('#canvas g.anotacao[data-anotacao="n1"] .anotacao-apagar');
+  await pagina.waitForFunction(() => !document.querySelector('#canvas g.anotacao[data-anotacao="n1"]'));
+  assert.equal(await pagina.locator("#canvas g.anotacao").count(), 1);
+  await pagina.locator('#canvas g.anotacao[data-anotacao="n2"]').focus();
+  await pagina.keyboard.press("Delete");
+  await pagina.waitForFunction(() => !document.querySelector("#canvas g.anotacao"));
+  assert.equal(await pagina.evaluate(() => (window.GrafoApp.dadosProjeto(window.GrafoApp.projetoAtual()).anotacoes || []).length), 0);
+  assert.equal(await pagina.locator("#canvas g.node").count(), 1, "o equipamento continua");
   assert.deepEqual(pagina.erros, []);
   await pagina.context().close();
 });

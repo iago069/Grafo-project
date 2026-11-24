@@ -1267,6 +1267,14 @@
       try { larguraTexto = Math.max(60, texto.getBBox().width); } catch (e) {}
       rect.setAttribute("width", (larguraTexto + 2 * ANOTACAO.padding).toFixed(1));
       rect.setAttribute("height", (linhas.length * ANOTACAO.linha + 2 * ANOTACAO.padding - (ANOTACAO.linha - ANOTACAO.fonte) + 4).toFixed(1));
+      // "×" no canto: apaga a nota num clique (aparece ao passar o mouse; não sai na exportação).
+      var apagar = document.createElementNS(NS_SVG, "g");
+      apagar.setAttribute("class", "anotacao-apagar");
+      apagar.setAttribute("transform", "translate(" + (a.x + larguraTexto + 2 * ANOTACAO.padding - 8) + "," + (a.y - 8) + ")");
+      apagar.innerHTML = '<title>Apagar a nota (Delete)</title><circle cx="8" cy="8" r="8.5" fill="#FFFFFF" stroke="' + corDaBorda(a.cor) + '"/><path d="M5.2 5.2l5.6 5.6M10.8 5.2l-5.6 5.6" stroke="#4B5F6E" stroke-width="1.6" stroke-linecap="round"/>';
+      apagar.addEventListener("pointerdown", function (event) { event.stopPropagation(); });
+      apagar.addEventListener("click", function (event) { event.stopPropagation(); apagarAnotacao(a); });
+      g.appendChild(apagar);
       ligarAnotacao(svg, g, a);
     });
   }
@@ -1308,6 +1316,7 @@
     g.addEventListener("dblclick", function (event) { event.stopPropagation(); abrirEditorAnotacao(a); });
     g.addEventListener("keydown", function (event) {
       if (event.key === "Enter" || event.key === "F2") { event.preventDefault(); abrirEditorAnotacao(a); }
+      if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); event.stopPropagation(); apagarAnotacao(a); }
     });
   }
 
@@ -1366,13 +1375,17 @@
     renderTudo();
   }
 
+  function apagarAnotacao(a) {
+    estado.anotacoes = listaAnotacoes().filter(function (item) { return item !== a; });
+    renderTudo();
+    avisar("Anotação excluída.", { desfazer: true });
+  }
+
   function excluirAnotacao() {
     var a = editorAnotacao.atual;
     if (!a) return;
-    estado.anotacoes = listaAnotacoes().filter(function (item) { return item !== a; });
     fecharEditorAnotacao();
-    renderTudo();
-    avisar("Anotação excluída.", { desfazer: true });
+    apagarAnotacao(a);
   }
 
   function criarAnotacao() {

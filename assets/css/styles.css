@@ -1103,6 +1103,13 @@ button.menu-item:disabled { opacity: 0.45; }
 .canvas-wrap svg g.anotacao:focus { outline: none; }
 .canvas-wrap svg g.anotacao.arrastando { cursor: grabbing; opacity: 0.9; }
 .canvas-wrap svg g.anotacao.arrastando rect { filter: none; }
+/* "×" da nota: aparece ao passar o mouse (ou com foco) e apaga num clique. */
+.canvas-wrap svg g.anotacao .anotacao-apagar { cursor: pointer; opacity: 0; transition: opacity 0.15s; }
+.canvas-wrap svg g.anotacao:hover .anotacao-apagar, .canvas-wrap svg g.anotacao:focus-visible .anotacao-apagar { opacity: 1; }
+.canvas-wrap svg g.anotacao .anotacao-apagar:hover circle { fill: #FDECEA; stroke: #C2413A; }
+.canvas-wrap svg g.anotacao .anotacao-apagar:hover path { stroke: #C2413A; }
+.canvas-wrap svg g.anotacao.arrastando .anotacao-apagar { opacity: 0; }
+@media (hover: none) { .canvas-wrap svg g.anotacao .anotacao-apagar { opacity: 0.85; } }
 #anotacaoTexto {
   width: 100%; min-height: 96px; resize: vertical; padding: 10px; border-radius: 10px; font: 0.9rem/1.45 var(--sans);
   background: var(--field-bg); color: var(--field-text); border: 1px solid var(--field-border);
@@ -2937,6 +2944,7 @@ body[data-vista="inicio"] .inicio:has(.cena) { max-width: none; padding: 0 clamp
 .leitor-cabo.sem-ponta code:nth-of-type(2) { color: #E0A800; }
 .leitor-cabo.so-netbox code:first-of-type { outline: 1px dashed currentColor; }
 .leitor-notas span { font-size: 0.84rem; color: var(--text-dim); }
+.leitor-down { font: 700 0.68rem var(--mono); letter-spacing: 0.04em; padding: 1px 6px; border-radius: 5px; color: #C2413A; background: color-mix(in srgb, #C2413A 12%, transparent); }
 
 /* ==== Equipe com vários diagramas e acesso por pessoa (equipe.js) ==== */
 .equipe-escolha { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow: auto; margin: 4px 0 12px; }

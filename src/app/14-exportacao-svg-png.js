@@ -163,7 +163,7 @@
 
   async function prepararSvgParaExportacao(svgEl, removerImagens) {
     var copia = svgEl.cloneNode(true);
-    copia.querySelectorAll(".legenda-fechar").forEach(function (b) { b.remove(); }); // botão da tela
+    copia.querySelectorAll(".legenda-fechar, .anotacao-apagar").forEach(function (b) { b.remove(); }); // botão da tela
     copia.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     copia.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
     copia.style.transform = "none";
@@ -474,7 +474,7 @@
 
   async function prepararSvgSeguroParaPng(svgEl) {
     var copia = svgEl.cloneNode(true);
-    copia.querySelectorAll(".legenda-fechar").forEach(function (b) { b.remove(); }); // botão da tela
+    copia.querySelectorAll(".legenda-fechar, .anotacao-apagar").forEach(function (b) { b.remove(); }); // botão da tela
     copia.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     copia.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
     copia.style.transform = "none";

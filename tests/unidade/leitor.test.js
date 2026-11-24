@@ -38,7 +38,7 @@ const NETBOX = [
   "\t ae17\t—\t\tLink Aggregation (LAG)\t—\t—\t—\t—\tMX204-ROUTER-PFU-02-AE6\t\t—\t—\t—\t "
 ].join("\n");
 
-test("Grafana: LAG pela descrição 'aeN', destino pela descrição da LAG, sem descrição vira nota", () => {
+test("Grafana: LAG pela descrição 'aeN', destino pela descrição da LAG, sem descrição fica fora do desenho", () => {
   const r = L.ler(GRAFANA, "core-l2-pf");
   assert.deepEqual(simples(r.formatos), ["grafana"]);
   const porSaida = Object.fromEntries(r.cabos.map(c => [c.saida, c]));
@@ -52,7 +52,7 @@ test("Grafana: LAG pela descrição 'aeN', destino pela descrição da LAG, sem 
   assert.ok(!porSaida["xe-0/0/21"], "membro de LAG sem destino não vira cabo");
   assert.ok(!porSaida["et-0/0/22"], "porta sem descrição não vira cabo");
   assert.ok(r.notas.some(n => /ae9 = .*xe-0\/0\/21/.test(n)));
-  assert.ok(r.notas.some(n => /et-0\/0\/22/.test(n)));
+  assert.deepEqual(simples(r.semDescricao), ["et-0/0/22"], "sem descrição: só na revisão, sem nota no desenho");
   const p = r.projeto();
   assert.equal(p.equipamentos.length, 4, "central + Marau + IPTV + EVPN");
   assert.ok(E.validarProjeto(p, "estrito").ok, JSON.stringify(E.validarProjeto(p, "estrito").erros));
@@ -97,6 +97,8 @@ test("Junos: show interfaces descriptions + show lldp neighbors", () => {
   assert.equal(porSaida["et-0/0/30"]._vizinho, "core-l2-pf");
   assert.equal(porSaida["et-0/0/30"].chegada, "et-0/0/48");
   assert.equal(porSaida["xe-0/0/5"]._vizinho, "LINK_CLIENTE");
+  assert.ok(porSaida["xe-0/0/5"]._down, "link down com descrição: cabo DOWN");
+  assert.ok(!porSaida["et-0/0/30"]._down);
 });
 
 test("Mesclar mantém posições e ids, não duplica cabo e reaproveita equipamento de mesmo nome", () => {
@@ -147,10 +149,16 @@ test("lista em blocos (Datacom): porta / descrição / UP-DOWN vira cabos com vi
     ["XE1/1/2", "OLT34", "XE0/0", "10G"],
     ["XE1/1/10", "CORE_TPR_06", "xe-0/0/36", "10G"],
     ["XE1/1/11", "OLT142", "XE0/0", "10G"],
-    ["XE1/1/12", "CORE_TPR_06", "xe-0/0/34", "10G"]
+    ["XE1/1/12", "CORE_TPR_06", "xe-0/0/34", "10G"],
+    ["XE1/1/22", "ANTIGO-LINK-CBORGES", "?", "10G"]
   ]);
-  assert.equal(r.notas.length, 2);
-  assert.ok(r.notas.some(n => /ANTIGO-LINK-CBORGES \(DOWN\)/.test(n)));
+  // Porta DOWN com descrição vira cabo DOWN (vermelho tracejado); sem descrição fica fora do desenho.
+  const down = r.cabos.find(c => c.saida === "XE1/1/22");
+  assert.ok(down._down && down.estilo === "dashed" && /DOWN/.test(down.tipo));
+  assert.ok(!r.cabos.find(c => c.saida === "XE1/1/1")._down);
+  assert.deepEqual(simples(r.semDescricao), ["XE1/1/16 (DOWN)"]);
+  assert.equal(r.notas.length, 0);
+  assert.equal(r.projeto().anotacoes.length, 0, "nada de nota amarela para porta sem descrição");
   assert.ok(E.validarProjeto(simples(r.projeto()), "estrito").ok);
 });
 
