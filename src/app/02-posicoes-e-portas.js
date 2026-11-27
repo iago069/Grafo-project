@@ -74,10 +74,13 @@
   // Ponto onde cada ponta de cabo encosta na porta, com a direção de saída:
   // { "3:inicio": { x, y, dx, dy } }. As caixas das portas são os únicos
   // polígonos com borda dentro do nó.
-  function obterPontosDasPortas(svg) {
+  // soIds (opcional, { id: true }): só esses equipamentos (arrastando, só as
+  // pontas dos cabos que se movem precisam ser medidas).
+  function obterPontosDasPortas(svg, soIds) {
     var pontos = {};
     svg.querySelectorAll("g.node").forEach(function (node) {
       var id = idEquipamentoDoNode(node);
+      if (soIds && !soIds[id]) return;
       var info = id && portasRenderizadas[id];
       if (!info) return;
       var caixas = Array.prototype.filter.call(node.querySelectorAll("polygon"), function (p) {

@@ -96,7 +96,7 @@
     var melhor = null, melhorCusto = Infinity;
     // Arrastando: roteia a cada quadro, então testa menos trilhas (±12 em vez
     // de ±40). Ao soltar, gerar() refaz tudo com a busca completa.
-    var tentativas = arrastandoEquipamento ? 25 : 81;
+    var tentativas = arrastandoEquipamento ? 17 : 81;
     for (var i = 0; i < tentativas; i++) {
       var v = preferido + Math.ceil(i / 2) * espaco * (i % 2 ? 1 : -1);
       if (v < limMin || v > limMax) continue;
@@ -177,17 +177,29 @@
   // (o cabo precisa sair/entrar ali).
   var FOLGA_OBSTACULO = 6;
   var FOLGA_GRUPO = 16;
+  // Arrastando, os equipamentos parados não mudam: a caixa deles é guardada no
+  // primeiro quadro e reaproveitada (só os que andam são medidos de novo).
+  var obstaculosParados = null;
   function coletarObstaculos(svg) {
     var lista = [];
+    var arrastando = arrastandoEquipamento && idsEmArraste;
+    if (!arrastando) obstaculosParados = null;
+    else if (obstaculosParados && obstaculosParados.ids === idsEmArraste) lista = obstaculosParados.lista.slice();
+    var reaproveitou = lista.length > 0;
+    var parados = [];
     svg.querySelectorAll("g.node").forEach(function (node) {
       var id = idEquipamentoDoNode(node);
+      if (reaproveitou && !idsEmArraste[id]) return;
       var b, t = translateDoElemento(node);
       try { b = medir(node); } catch (e) { return; }
       if (!id || !b || !b.width) return;
-      lista.push({ equipamento: id, custo: 5000,
+      var o = { equipamento: id, custo: 5000,
         x1: b.x + t.x - FOLGA_OBSTACULO, y1: b.y + t.y - FOLGA_OBSTACULO,
-        x2: b.x + t.x + b.width + FOLGA_OBSTACULO, y2: b.y + t.y + b.height + FOLGA_OBSTACULO });
+        x2: b.x + t.x + b.width + FOLGA_OBSTACULO, y2: b.y + t.y + b.height + FOLGA_OBSTACULO };
+      lista.push(o);
+      if (arrastando && !idsEmArraste[id]) parados.push(o);
     });
+    if (arrastando && !reaproveitou) obstaculosParados = { ids: idsEmArraste, lista: parados };
     nomesDosGrupos(estado).forEach(function (nome, indice) {
       var forma = svg.querySelector('g.cluster[id="grupo_' + indice + '"] path, g.cluster[id="grupo_' + indice + '"] polygon');
       var b;
@@ -234,27 +246,26 @@
     }
     if (!trechos.length) return;
     trechos.sort(function (p, q) { return q.comp - p.comp; });
-    texto.removeAttribute("transform");
-    var b0 = null; // medida do texto (abaixo); colocar(..., 0) precisa dela
+    if (texto.hasAttribute("transform")) texto.removeAttribute("transform");
+    var b0 = null; // medida do texto (abaixo); posicao(..., 0) precisa dela
     if (texto.hasAttribute("data-sem-espaco")) { texto.removeAttribute("data-sem-espaco"); texto.style.display = ""; }
-    function colocar(trecho, t, lado) {
+    // Cada posição testada é só calculada; o texto recebe a escolhida uma vez no fim
+    // (antes cada tentativa escrevia x/y no desenho e o navegador refazia o estilo).
+    function posicao(trecho, t, lado) {
       var horizontal = Math.abs(trecho.a.y - trecho.b.y) < 0.5;
-      if (lado === 0) {
-        // Centro do texto sobre a linha.
-        texto.setAttribute("x", (trecho.a.x + (trecho.b.x - trecho.a.x) * t).toFixed(2));
-        texto.setAttribute("y", (trecho.a.y + (trecho.b.y - trecho.a.y) * t - b0.offY - b0.height / 2).toFixed(2));
-        texto.setAttribute("text-anchor", "middle");
-      } else if (horizontal) {
-        texto.setAttribute("x", (trecho.a.x + (trecho.b.x - trecho.a.x) * t).toFixed(2));
-        texto.setAttribute("y", (trecho.a.y + (lado > 0 ? 18 : -10)).toFixed(2));
-        texto.setAttribute("text-anchor", "middle");
-      } else {
-        texto.setAttribute("x", (trecho.a.x + (lado > 0 ? -12 : 26)).toFixed(2));
-        texto.setAttribute("y", (trecho.a.y + (trecho.b.y - trecho.a.y) * t + 3).toFixed(2));
-        texto.setAttribute("text-anchor", lado > 0 ? "end" : "start");
-      }
+      if (lado === 0) // centro do texto sobre a linha
+        return { x: (trecho.a.x + (trecho.b.x - trecho.a.x) * t).toFixed(2), y: (trecho.a.y + (trecho.b.y - trecho.a.y) * t - b0.offY - b0.height / 2).toFixed(2), ancora: "middle" };
+      if (horizontal)
+        return { x: (trecho.a.x + (trecho.b.x - trecho.a.x) * t).toFixed(2), y: (trecho.a.y + (lado > 0 ? 18 : -10)).toFixed(2), ancora: "middle" };
+      return { x: (trecho.a.x + (lado > 0 ? -12 : 26)).toFixed(2), y: (trecho.a.y + (trecho.b.y - trecho.a.y) * t + 3).toFixed(2), ancora: lado > 0 ? "end" : "start" };
     }
-    colocar(trechos[0], 0.5, -1);
+    function aplicar(p) {
+      if (texto.getAttribute("x") !== p.x) texto.setAttribute("x", p.x);
+      if (texto.getAttribute("y") !== p.y) texto.setAttribute("y", p.y);
+      if (texto.getAttribute("text-anchor") !== p.ancora) texto.setAttribute("text-anchor", p.ancora);
+    }
+    var inicial = posicao(trechos[0], 0.5, -1);
+    aplicar(inicial);
     if (!ocupados || !texto.textContent.trim()) { delete texto.__caixaTexto; return; }
     // Mede o texto uma vez só: nas outras posições testadas a caixa é calculada
     // (mesmo tamanho; muda só o x/y e o alinhamento). Medir a cada tentativa
@@ -273,11 +284,15 @@
     b0 = med;
     var offX = med.offX, offY = med.offY;
     function deslocAncora(ancora) { return ancora === "middle" ? b0.width / 2 : ancora === "end" ? b0.width : 0; }
-    function caixa() {
-      var b = { x: Number(texto.getAttribute("x")) - deslocAncora(texto.getAttribute("text-anchor")) + offX,
-        y: Number(texto.getAttribute("y")) + offY, width: b0.width, height: b0.height };
-      texto.__caixaTexto = b; // o selo do rótulo usa sem medir de novo
-      return { x1: b.x - 18, y1: b.y - 4, x2: b.x + b.width + 8, y2: b.y + b.height + 4 };
+    // Caixa do texto na posição p (calculada, sem tocar no desenho).
+    function caixa(p) {
+      var b = { x: Number(p.x) - deslocAncora(p.ancora) + offX, y: Number(p.y) + offY, width: b0.width, height: b0.height };
+      return { x1: b.x - 18, y1: b.y - 4, x2: b.x + b.width + 8, y2: b.y + b.height + 4, texto: b };
+    }
+    function fixar(p, c) {
+      aplicar(p);
+      texto.__caixaTexto = c.texto; // o selo do rótulo usa sem medir de novo
+      ocupados.push(c);
     }
     // Quanto a caixa encosta no que já está ocupado. Em cima de equipamento ou
     // porta pesa muito mais que em cima de outro rótulo.
@@ -289,27 +304,25 @@
         return w > 0 && h > 0 ? soma + w * h * (o.equipamento ? 20 : 1) : soma;
       }, 0);
     }
-    function livre(c) { return sobreposicao(c) === 0; }
-    var primeira = caixa();
-    if (!primeira) return;
-    if (livre(primeira)) { ocupados.push(primeira); return; }
+    var primeira = caixa(inicial);
+    var custoPrimeira = sobreposicao(primeira);
+    if (custoPrimeira === 0) { fixar(inicial, primeira); return; }
     var fracoes = [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9];
-    var melhor = { custo: sobreposicao(primeira), k: 0, f: 0.5, lado: -1, caixa: primeira };
+    var melhor = { custo: custoPrimeira, p: inicial, caixa: primeira };
     for (var k = 0; k < trechos.length; k++) {
       if (trechos[k].comp < 24) continue;
       for (var f = 0; f < fracoes.length; f++) {
         for (var lado = -1; lado <= 1; lado++) {
-          colocar(trechos[k], fracoes[f], lado);
-          var c = caixa(), custo = sobreposicao(c);
-          if (custo === 0) { ocupados.push(c); return; }
-          if (custo < melhor.custo) melhor = { custo: custo, k: k, f: fracoes[f], lado: lado, caixa: c };
+          var p = posicao(trechos[k], fracoes[f], lado);
+          var c = caixa(p), custo = sobreposicao(c);
+          if (custo === 0) { fixar(p, c); return; }
+          if (custo < melhor.custo) melhor = { custo: custo, p: p, caixa: c };
         }
       }
     }
     // Nenhum lugar 100% livre: o nome nunca some. Fica no lugar que menos encosta
     // (cair em cima de equipamento pesa 20 vezes mais que encostar em outro nome).
-    colocar(trechos[melhor.k], melhor.f, melhor.lado);
-    ocupados.push(caixa() || melhor.caixa);
+    fixar(melhor.p, melhor.caixa);
   }
 
   // Raio da curva pelo tamanho do cabo: 10 nos curtos, até 34 nos bem longos.
@@ -364,15 +377,42 @@
     prepararContornoDoMapa();
     var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
-    var pontos = obterPontosDasPortas(svg);
-    var rotas = [];
+    // Arrastando: os cabos parados mantêm a rota de antes, então só as portas
+    // das pontas dos cabos que se movem precisam ser medidas.
+    var anteriores = rotasDesenhadas || {};
+    var arrastando = !!(arrastandoEquipamento && idsEmArraste);
+    var medirIds = null;
+    if (arrastando) {
+      medirIds = {};
+      estado.conexoes.forEach(function (c, i) {
+        if (idsEmArraste[c.de] || idsEmArraste[c.para] || !anteriores[i]) { medirIds[c.de] = true; medirIds[c.para] = true; }
+      });
+    }
+    var pontos = obterPontosDasPortas(svg, medirIds);
+    // Uma passada só pelo desenho (antes era uma busca por cabo, a cada quadro).
+    var arestasPorId = {};
+    svg.querySelectorAll("g.edge").forEach(function (a) { arestasPorId[a.id] = a; });
+    var rotas = [], fixas = [], existentes = [];
     estado.conexoes.forEach(function (conexao, indice) {
-      var aresta = svg.querySelector('g.edge[id="edge_' + indice + '"]');
+      var aresta = arestasPorId["edge_" + indice];
       var path = aresta && aresta.querySelector("path");
+      if (!path) return;
+      // Arrastando: cabo que não toca nos equipamentos em movimento fica como estava
+      // (entra só como trechos a evitar).
+      if (arrastando && !idsEmArraste[conexao.de] && !idsEmArraste[conexao.para] && anteriores[indice]) {
+        var pa = anteriores[indice], n = pa.length;
+        // Pontas tiradas da rota já desenhada (o leque do centro precisa delas).
+        var ponta = function (p, q) { return { x: p.x, y: p.y, dx: Math.sign(Math.round(q.x - p.x)), dy: Math.sign(Math.round(q.y - p.y)) }; };
+        var fixa = { aresta: aresta, path: path, conexao: conexao, indice: indice, pts: pa,
+          s: ponta(pa[0], pa[Math.min(1, n - 1)]), e: ponta(pa[n - 1], pa[Math.max(n - 2, 0)]) };
+        fixas.push(fixa);
+        existentes.push.apply(existentes, segmentosDaRota(fixa.pts));
+        return;
+      }
       var s = pontos[indice + ":inicio"], e = pontos[indice + ":fim"];
-      if (!path || !s || !e) return;
+      if (!s || !e) return;
       aresta.removeAttribute("transform");
-      rotas.push({ aresta: aresta, path: path, s: s, e: e, conexao: conexao });
+      rotas.push({ aresta: aresta, path: path, s: s, e: e, conexao: conexao, indice: indice });
     });
     var obstaculos = coletarObstaculos(svg);
     tamanhoDasLags = contarLags();
@@ -380,29 +420,14 @@
     CONFIG_ROTEAMENTO_CABOS.espaco = Math.max(14, Math.round(maisGrosso * 2.2 + 8));
     // Cabos curtos primeiro ficam com a trilha ideal; os longos desviam deles.
     function comprimento(r) { return r.leque != null ? r.leque : Math.abs(r.s.x - r.e.x) + Math.abs(r.s.y - r.e.y); }
-    marcarLequeDoCentro(rotas);
+    marcarLequeDoCentro(rotas.concat(fixas));
     rotas.sort(function (a, b) { return comprimento(a) - comprimento(b); });
-    var existentes = [];
     // Rótulos não caem em cima de equipamentos nem das caixinhas de porta.
     var rotulos = obstaculos.filter(function (o) { return o.equipamento; }).map(function (o) {
       return { equipamento: true, x1: o.x1 + FOLGA_OBSTACULO - 2, y1: o.y1 + FOLGA_OBSTACULO - 2, x2: o.x2 - FOLGA_OBSTACULO + 2, y2: o.y2 - FOLGA_OBSTACULO + 2 };
     });
-    // Arrastando: só os cabos dos equipamentos que se movem são refeitos; os
-    // outros ficam como estavam (entram só como trechos a evitar). Antes todos
-    // os cabos eram refeitos a cada quadro do arraste.
-    var anteriores = rotasDesenhadas || {};
-    var fixas = [];
-    if (arrastandoEquipamento && idsEmArraste) {
-      rotas = rotas.filter(function (rota) {
-        var pts = anteriores[estado.conexoes.indexOf(rota.conexao)];
-        if (idsEmArraste[rota.conexao.de] || idsEmArraste[rota.conexao.para] || !pts) return true;
-        rota.pts = pts; fixas.push(rota);
-        existentes.push.apply(existentes, segmentosDaRota(pts));
-        return false;
-      });
-    }
     rotasDesenhadas = {};
-    fixas.forEach(function (rota) { rotasDesenhadas[estado.conexoes.indexOf(rota.conexao)] = rota.pts; });
+    fixas.forEach(function (rota) { rotasDesenhadas[rota.indice] = rota.pts; });
     rotas.forEach(function (rota) {
       // Rota feita à mão (10-desenho-e-ferramentas.js) passa pelas dobras escolhidas.
       var pts = rotaManualDoCabo(rota.s, rota.e, rota.conexao.rota)
@@ -414,7 +439,7 @@
       rota.path.setAttribute("d", caminhoOrtogonalArredondado(pts, rota.raio));
       prepararRotuloCurto(rota.aresta, rota.conexao);
       rota.pts = pts;
-      rotasDesenhadas[estado.conexoes.indexOf(rota.conexao)] = pts;
+      rotasDesenhadas[rota.indice] = pts;
       desenharExtrasDoCabo(rota.aresta, pts, rota.conexao);
     });
     juntarCabosDeLag(rotas);
@@ -425,17 +450,16 @@
       if (c && t.style.display !== "none") rotulos.push({ x1: c.x - 18, y1: c.y - 4, x2: c.x + c.width + 8, y2: c.y + c.height + 4 });
     });
     rotas.concat(fixas).forEach(function (rota) {
-      var linha = rotasDesenhadas[estado.conexoes.indexOf(rota.conexao)] || rota.pts;
+      var linha = rotasDesenhadas[rota.indice] || rota.pts;
       for (var i = 1; i < linha.length; i++) {
         var a = linha[i - 1], b = linha[i];
-        rotulos.push({ dono: estado.conexoes.indexOf(rota.conexao), x1: Math.min(a.x, b.x) - 3, y1: Math.min(a.y, b.y) - 3, x2: Math.max(a.x, b.x) + 3, y2: Math.max(a.y, b.y) + 3 });
+        rotulos.push({ dono: rota.indice, x1: Math.min(a.x, b.x) - 3, y1: Math.min(a.y, b.y) - 3, x2: Math.max(a.x, b.x) + 3, y2: Math.max(a.y, b.y) + 3 });
       }
     });
     rotas.forEach(function (rota) {
       var texto = rota.aresta.querySelector("text");
       if (texto && texto.style.display === "none" && !texto.hasAttribute("data-sem-espaco")) return; // membro de LAG
-      var indice = estado.conexoes.indexOf(rota.conexao);
-      posicionarRotuloDaAresta(rota.aresta, rotasDesenhadas[indice] || rota.pts, rotulos, indice);
+      posicionarRotuloDaAresta(rota.aresta, rotasDesenhadas[rota.indice] || rota.pts, rotulos, rota.indice);
     });
     rotas.forEach(function (rota) { desenharSeloDoRotulo(rota.aresta); });
     avisarNomesSemEspaco(svg); // some o aviso antigo, se ainda estiver na tela
@@ -525,7 +549,14 @@
     var nomes = nomesDosGrupos(estado);
     var nosPorId = {};
     svg.querySelectorAll("g.node").forEach(function (node) { var id = idEquipamentoDoNode(node); if (id) nosPorId[id] = node; });
+    // Arrastando: só as caixas dos grupos de quem está andando mudam.
+    var gruposMexidos = null;
+    if (arrastandoEquipamento && idsEmArraste) {
+      gruposMexidos = {};
+      estado.equipamentos.forEach(function (eq) { if (idsEmArraste[eq.id]) gruposMexidos[String(eq.grupo || "").trim()] = true; });
+    }
     nomes.forEach(function (nome, indice) {
+      if (gruposMexidos && !gruposMexidos[nome]) return;
       var caixa = svg.querySelector('g.cluster[id="grupo_' + indice + '"]');
       var forma = caixa && caixa.querySelector("path, polygon");
       if (!forma) return;

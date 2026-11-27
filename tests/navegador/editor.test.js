@@ -477,3 +477,28 @@ test("diagrama vazio: o zoom não aumenta a ilustração do 'Nenhum equipamento 
   assert.deepEqual(pagina.erros, []);
   await pagina.context().close();
 });
+
+test("fluidez: JSON fechado não fica no layout; arrastar não duplica o selo dos cabos", async () => {
+  const pagina = await abrirPagina(navegador, site);
+  await esperarDiagrama(pagina);
+  // Painel "JSON e CSV" fechado: campo vazio (o texto entra ao abrir).
+  assert.equal(await pagina.inputValue("#jsonAvancado"), "");
+  await pagina.click('[data-nav-panel="navJsonCsv"]');
+  await pagina.waitForSelector("#jsonAvancado", { state: "visible" });
+  assert.ok(JSON.parse(await pagina.inputValue("#jsonAvancado")).equipamentos.length > 0);
+  await pagina.click('[data-nav-panel="navJsonCsv"]');
+  // Arrasta um equipamento: cada cabo continua com no máximo um selo e com o rótulo.
+  await pagina.waitForTimeout(2800);
+  const no = pagina.locator("#canvas > svg g.node").nth(2);
+  const b = await no.boundingBox();
+  await pagina.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await pagina.mouse.down();
+  for (let i = 1; i <= 12; i++) await pagina.mouse.move(b.x + b.width / 2 + i * 5, b.y + b.height / 2 + i * 3);
+  await pagina.mouse.up();
+  await pagina.waitForTimeout(800);
+  const selos = await pagina.$$eval("#canvas > svg g.edge", arestas => arestas.map(a => a.querySelectorAll(".selo-cabo").length));
+  assert.ok(selos.every(n => n <= 1), "selo duplicado: " + selos.join(","));
+  assert.ok(selos.some(n => n === 1));
+  assert.deepEqual(pagina.erros, []);
+  await pagina.context().close();
+});

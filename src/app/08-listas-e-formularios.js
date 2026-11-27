@@ -239,8 +239,14 @@
     contagemAnterior = n;
   }
 
+  // O texto só é escrito com o painel "JSON e CSV" aberto. Fechado, ele fica
+  // vazio: o JSON de um diagrama grande tem milhares de linhas, e mesmo escondido
+  // o campo entrava no layout da página (recolher a barra lateral refazia a quebra
+  // de todas as linhas, e cada mudança no diagrama reescrevia o texto inteiro).
+  var elPainelJson = document.getElementById("navJsonCsv");
   function atualizarJsonAvancado() {
-    elJsonAvancado.value = JSON.stringify(estado, null, 2);
+    if (!elPainelJson || elPainelJson.classList.contains("open")) elJsonAvancado.value = JSON.stringify(estado, null, 2);
+    else if (elJsonAvancado.value) elJsonAvancado.value = "";
   }
 
   // Edição direta na lista: o campo só é gravado se o item continuar válido
@@ -417,6 +423,7 @@
         panel.classList.add("open");
         item.classList.add("active");
         if (panel.id === "navAddCable") renderSidebarPanels();
+        if (panel.id === "navJsonCsv") atualizarJsonAvancado(); // fechado ele fica vazio
       }
     });
   });

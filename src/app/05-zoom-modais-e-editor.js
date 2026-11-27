@@ -105,6 +105,10 @@
       var w = elCanvas.clientWidth, h = elCanvas.clientHeight;
       tamanhoAreaCanvas = { w: w, h: h };
       if (tamanhoCanvasAnterior && elCanvas.querySelector(":scope > svg") && (w !== tamanhoCanvasAnterior.w || h !== tamanhoCanvasAnterior.h)) {
+        // Enquanto a área anima (barra lateral, painel), o diagrama vira camada da
+        // GPU: só desliza, sem ser repintado a cada quadro (no tema escuro, com o
+        // brilho dos equipamentos, cada quadro chegava a 45 ms).
+        marcarInteracao();
         canvasView.x += (w - tamanhoCanvasAnterior.w) / 2;
         canvasView.y += (h - tamanhoCanvasAnterior.h) / 2;
         aplicarCanvasView();

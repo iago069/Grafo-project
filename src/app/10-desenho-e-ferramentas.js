@@ -526,6 +526,7 @@
     return pontoAoLongo(pts, total / 2);
   }
 
+  var larguraEtiquetaVlan = {};
   function desenharExtrasDoCabo(aresta, pts, conexao) {
     aresta.querySelectorAll(".cabo-extra").forEach(function (e) { e.remove(); });
     if (!pts || pts.length < 2) return;
@@ -548,8 +549,13 @@
     var rect = el("rect", { rx: 3, fill: "#F8C9D4", stroke: "#D6336C", "stroke-width": 1 }, g);
     var texto = el("text", { "font-family": "Helvetica, Arial, sans-serif", "font-size": 9.5, fill: "#3A0E1C", "text-anchor": "middle" }, g);
     linhas.forEach(function (l, i) { var ts = el("tspan", { x: arred(cx), y: arred(cy + 3.5 + (i - (linhas.length - 1) / 2) * 12) }, texto); ts.textContent = l; });
-    var largura = 90;
-    try { largura = Math.max(60, texto.getBBox().width + 14); } catch (e) {}
+    // Largura pelo texto, guardada: medir o texto recém-criado obrigava o navegador
+    // a refazer o layout do desenho inteiro a cada quadro do arraste.
+    var chaveLargura = linhas.join("\n"), largura = larguraEtiquetaVlan[chaveLargura];
+    if (largura == null) {
+      largura = 90;
+      try { var medida = texto.getBBox().width; if (medida > 0) { largura = Math.max(60, medida + 14); larguraEtiquetaVlan[chaveLargura] = largura; } } catch (e) {}
+    }
     var altura = linhas.length * 12 + 8;
     rect.setAttribute("x", arred(cx - largura / 2)); rect.setAttribute("y", arred(cy - altura / 2));
     rect.setAttribute("width", arred(largura)); rect.setAttribute("height", altura);
@@ -1305,29 +1311,42 @@
     var texto = aresta.querySelector("text");
     if (!texto) return;
     var completo = [c.tipo, c.potencia].filter(Boolean).join(" · ");
-    texto.textContent = rotuloCurto(c) || completo;
-    var dica = aresta.querySelector("title.dica-completa") || document.createElementNS(NS_SVG, "title");
-    dica.setAttribute("class", "dica-completa");
-    dica.textContent = completo + (c.saida || c.chegada ? "\n" + (c.saida || "?") + " → " + (c.chegada || "?") : "");
-    aresta.insertBefore(dica, aresta.firstChild);
+    // Só mexe no que mudou: no arraste isto roda a cada quadro, e reescrever o
+    // texto/dica (ou mover a dica de lugar) obrigava o navegador a refazer o estilo.
+    var curto = rotuloCurto(c) || completo;
+    if (texto.textContent !== curto) texto.textContent = curto;
+    var dica = aresta.querySelector("title.dica-completa");
+    if (!dica) { dica = document.createElementNS(NS_SVG, "title"); dica.setAttribute("class", "dica-completa"); }
+    var textoDica = completo + (c.saida || c.chegada ? "\n" + (c.saida || "?") + " → " + (c.chegada || "?") : "");
+    if (dica.textContent !== textoDica) dica.textContent = textoDica;
+    if (aresta.firstChild !== dica) aresta.insertBefore(dica, aresta.firstChild);
   }
   // Selo arredondado atrás do rótulo, com a borda na cor do cabo e o ponto de status.
+  // O selo é reaproveitado (só a posição muda): no arraste isto roda a cada quadro.
+  function definirAttrs(e, attrs) { Object.keys(attrs).forEach(function (k) { var v = String(attrs[k]); if (e.getAttribute(k) !== v) e.setAttribute(k, v); }); }
   function desenharSeloDoRotulo(aresta) {
-    aresta.querySelectorAll(".selo-cabo").forEach(function (e) { e.remove(); });
+    var selos = aresta.querySelectorAll(".selo-cabo");
+    for (var i = 1; i < selos.length; i++) selos[i].remove();
+    var selo = selos[0] || null;
     var texto = aresta.querySelector("text");
-    if (!texto || texto.style.display === "none" || !texto.textContent.trim()) return;
-    // Medida guardada por posicionarRotuloDaAresta (mesma posição): não mede de novo.
-    var b = texto.__caixaTexto;
-    if (!b) { try { b = texto.getBBox(); } catch (e) { return; } }
-    if (!b.width) return;
+    var b = null;
+    if (texto && texto.style.display !== "none" && texto.textContent.trim()) {
+      // Medida guardada por posicionarRotuloDaAresta (mesma posição): não mede de novo.
+      b = texto.__caixaTexto;
+      if (!b) { try { b = texto.getBBox(); } catch (e) { b = null; } }
+    }
+    if (!b || !b.width) { if (selo) selo.remove(); return; }
     var caminho = aresta.querySelector("path");
     var cor = (caminho && caminho.getAttribute("stroke")) || COR_CABO_PADRAO_APP;
-    var g = el("g", { "class": "selo-cabo" });
-    el("rect", { x: arred(b.x - 16), y: arred(b.y - 3), width: arred(b.width + 22), height: arred(b.height + 6), rx: arred((b.height + 6) / 2), fill: "#FFFFFF", stroke: cor, "stroke-width": 1.2 }, g);
-    el("circle", { cx: arred(b.x - 8), cy: arred(b.y + b.height / 2), r: 2.6, fill: "#22A447" }, g);
-    aresta.insertBefore(g, texto);
-    texto.setAttribute("fill", "#14212B");
-    texto.setAttribute("font-weight", "700");
+    if (!selo) {
+      selo = el("g", { "class": "selo-cabo" });
+      el("rect", { fill: "#FFFFFF", "stroke-width": 1.2 }, selo);
+      el("circle", { r: 2.6, fill: "#22A447" }, selo);
+    }
+    definirAttrs(selo.firstChild, { x: arred(b.x - 16), y: arred(b.y - 3), width: arred(b.width + 22), height: arred(b.height + 6), rx: arred((b.height + 6) / 2), stroke: cor });
+    definirAttrs(selo.lastChild, { cx: arred(b.x - 8), cy: arred(b.y + b.height / 2) });
+    if (selo.nextSibling !== texto) aresta.insertBefore(selo, texto);
+    definirAttrs(texto, { fill: "#14212B", "font-weight": "700" });
   }
 
   // Monta a interface quando o editor carrega.

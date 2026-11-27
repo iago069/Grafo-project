@@ -1317,6 +1317,7 @@
       painel.classList.add("open");
       item.classList.add("active");
       if (id === "navAddCable") renderSidebarPanels();
+      if (id === "navJsonCsv") atualizarJsonAvancado();
       item.scrollIntoView({ behavior: "smooth", block: "start" });
       var campo = painel.querySelector("input, select");
       if (campo) setTimeout(function () { campo.focus({ preventScroll: true }); }, 350);
