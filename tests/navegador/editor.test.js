@@ -456,3 +456,24 @@ test("soltar um equipamento perto de onde estava não redesenha o diagrama intei
   assert.deepEqual(pagina.erros, []);
   await pagina.context().close();
 });
+
+test("diagrama vazio: o zoom não aumenta a ilustração do 'Nenhum equipamento ainda'", async () => {
+  const pagina = await abrirPagina(navegador, site, { projetos: { "Vazio": { equipamentos: [], conexoes: [] } } });
+  await pagina.waitForSelector("#canvas .estado-vazio .vazio-ilustra");
+  const antes = await pagina.locator("#canvas .vazio-ilustra").boundingBox();
+  for (let i = 0; i < 4; i++) await pagina.click("#btnZoomIn");
+  await pagina.mouse.move(antes.x + 20, antes.y + 20);
+  await pagina.mouse.wheel(0, -400);
+  await pagina.waitForTimeout(300);
+  const depois = await pagina.locator("#canvas .vazio-ilustra").boundingBox();
+  assert.equal(Math.round(depois.width), Math.round(antes.width));
+  assert.equal(Math.round(depois.x), Math.round(antes.x));
+  assert.equal(await pagina.evaluate(() => document.querySelector("#canvas .vazio-ilustra").style.transform), "");
+  // Verificar diagrama com o diagrama vazio: Esc fecha (antes a janela ficava presa).
+  await pagina.locator(".sidebar .nav-item", { hasText: "Verificar diagrama" }).click();
+  await pagina.waitForSelector("#vfModal:not(.hidden)");
+  await pagina.keyboard.press("Escape");
+  await pagina.waitForSelector("#vfModal.hidden", { state: "attached" });
+  assert.deepEqual(pagina.erros, []);
+  await pagina.context().close();
+});

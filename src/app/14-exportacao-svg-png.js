@@ -446,7 +446,7 @@
 
   btnBaixar.addEventListener("click", async function () {
     if (!ultimoDot) return;
-    var svgEl = elCanvas.querySelector("svg");
+    var svgEl = elCanvas.querySelector(":scope > svg");
     if (!svgEl) return;
 
     try {
@@ -544,7 +544,7 @@
   // quantos pixels por unidade do viewBox (pt do Graphviz); padrão 2.
   async function rasterizarDiagrama(opcoes) {
     opcoes = opcoes || {};
-    var svgEl = elCanvas.querySelector("svg");
+    var svgEl = elCanvas.querySelector(":scope > svg");
     if (!svgEl) throw new Error("Gere o diagrama antes de exportar.");
     var preparado = await prepararSvgSeguroParaPng(svgEl);
     if (opcoes.moldura !== false) adicionarMolduraDeExportacao(preparado.svg, opcoes.aspecto);

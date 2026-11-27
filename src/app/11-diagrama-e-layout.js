@@ -421,7 +421,7 @@
   }
 
   function aplicarImagensNoSvg(dados) {
-    var svgEl = elCanvas.querySelector("svg");
+    var svgEl = elCanvas.querySelector(":scope > svg");
     if (!svgEl) return;
 
     var porId = {};
@@ -581,7 +581,7 @@
   // cabo sai pela lateral; na horizontal, se sai por cima/baixo) até a porta dele
   // ficar na mesma linha da porta do outro lado. O cabo sai reto, sem degrau.
   function alinharPortasDasPontas() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return false;
     var pontos = obterPontosDasPortas(svg), vizinhos = {}, mudou = false;
     estado.conexoes.forEach(function (c) {
@@ -669,7 +669,7 @@
   // O Graphviz calcula o layout de cada grupo sozinho, com caixas do tamanho
   // exato de cada equipamento (medido no desenho atual, já com as portas).
   function posicionarGruposLadoALado() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg || !vizInstancia) return false;
     var tamanhos = {}, somaX = 0, somaY = 0, n = 0;
     estado.equipamentos.forEach(function (eq) {
@@ -771,7 +771,7 @@
   // equipamentos fica alto e estreito. Grava eq.posicao; retorna false se não
   // houver o que medir.
   function posicionarEmGrade() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return false;
     var larguraMax = 0, alturaMax = 0, somaX = 0, somaY = 0, n = 0;
     estado.equipamentos.forEach(function (eq) {
@@ -904,7 +904,7 @@
   }
 
   function posicionarEmEstrela() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg || !vizInstancia) return false;
     var tam = {}, somaX = 0, somaY = 0, n = 0;
     estado.equipamentos.forEach(function (eq) {
@@ -1158,7 +1158,7 @@
     nomesProjetos: function () { return Object.keys(projetos); },
     // Desenho atual como SVG completo (moldura e imagens embutidas); "" sem diagrama.
     svgDoDiagrama: async function () {
-      var svgEl = elCanvas.querySelector("svg");
+      var svgEl = elCanvas.querySelector(":scope > svg");
       if (!svgEl) return "";
       var copia = await prepararSvgParaExportacao(svgEl, false);
       adicionarMolduraDeExportacao(copia);
@@ -1342,7 +1342,7 @@
   var movimentoReduzido = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
   var timerRevelar = null;
   function revelarDiagrama() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg || movimentoReduzido.matches) return;
     svg.querySelectorAll("g.node").forEach(function (no, i) { no.style.setProperty("--i", Math.min(i, 30)); });
     svg.querySelectorAll("g.edge").forEach(function (aresta, i) {
@@ -1358,7 +1358,7 @@
 
   // Passar o mouse num equipamento acende os cabos dele e os vizinhos; o resto esmaece.
   function ativarFocoAoPassar() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     var arestasPorEquip = {};
     svg.querySelectorAll("g.edge").forEach(function (aresta) {
@@ -1413,7 +1413,7 @@
     // a renderização recalcula (posições): não vira um passo a mais no desfazer.
     // Se há uma mudança pendente (ex.: arrastar), ela é registrada no fim, junto.
     var jaRegistrado = JSON.stringify(estado) === ultimoEstadoHistorico;
-    var svgAntigo = elCanvas.querySelector("svg");
+    var svgAntigo = elCanvas.querySelector(":scope > svg");
     var ancoraAntiga =svgAntigo && !ajustarNaProximaRenderizacao ? ancoraDoSvg(svgAntigo) : null;
     var focado = document.activeElement && document.activeElement.closest ? document.activeElement.closest("#canvas g.node") : null;
     var idFocado = focado ? idEquipamentoDoNode(focado) : null;
@@ -1457,7 +1457,7 @@
         // O viewBox novo pode ter outra origem: compensa o pan para o
         // diagrama continuar no mesmo lugar da tela.
         if (ancoraAntiga) {
-          var ancoraNova = ancoraDoSvg(elCanvas.querySelector("svg"));
+          var ancoraNova = ancoraDoSvg(elCanvas.querySelector(":scope > svg"));
           canvasView.x += (ancoraAntiga.x - ancoraNova.x) * canvasView.scale;
           canvasView.y += (ancoraAntiga.y - ancoraNova.y) * canvasView.scale;
         }
@@ -1472,14 +1472,14 @@
       aplicarBusca();
       aplicarCaminho();
       aplicarImagensNoSvg(estado);
-      girarNomesDasPortasEmPe(elCanvas.querySelector("svg"));
+      girarNomesDasPortasEmPe(elCanvas.querySelector(":scope > svg"));
       desenharLinksDeDiagrama();
       aplicarCamadas();
       atualizarLegenda(estado);
       btnCopiar.disabled = false;
       btnBaixar.disabled = false;
       if (idFocado) {
-        var noFocado = obterNodePorId(elCanvas.querySelector("svg"), idFocado);
+        var noFocado = obterNodePorId(elCanvas.querySelector(":scope > svg"), idFocado);
         // Devolver o foco não é "clicar" no equipamento: não mexe na seleção.
         if (noFocado) {
           focoPorCliqueComModificador = true;
@@ -1498,7 +1498,7 @@
   // ninguém, o SVG atual já está certo; basta refazer as caixas dos grupos, os
   // cabos, a legenda e a área do desenho. Retorna false quando precisa do gerar().
   function soltarSemRedesenhar(fixoId) {
-    if (!vizInstancia || !elCanvas.querySelector("svg") || !ultimoDot) return false;
+    if (!vizInstancia || !elCanvas.querySelector(":scope > svg") || !ultimoDot) return false;
     var dot;
     try { dot = gerarDot(estado, direcaoEfetiva()); } catch (e) { return false; }
     if (dot !== ultimoDot) return false;
@@ -1541,7 +1541,7 @@
     elCanvas.innerHTML = desenho.svg;
     // Mesmo SVG = mesmos centros: mede (getBBox de cada equipamento) só na primeira vez.
     if (desenho.centros) centrosBase = Object.assign({}, desenho.centros);
-    else { registrarCentrosBase(elCanvas.querySelector("svg")); desenho.centros = Object.assign({}, centrosBase); }
+    else { registrarCentrosBase(elCanvas.querySelector(":scope > svg")); desenho.centros = Object.assign({}, centrosBase); }
   }
   // Últimos desenhos do Graphviz pelo texto DOT. O gerar renderiza várias vezes
   // seguidas (portas, separação, grupos) e quase sempre com o mesmo DOT (as

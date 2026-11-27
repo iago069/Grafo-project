@@ -120,7 +120,7 @@
 
   var textoZoomAtual = "";
   function aplicarCanvasView() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (svg) {
       limitarPan(svg);
       // translate3d: fica na GPU; com .interagindo (will-change) o movimento nem repinta.
@@ -231,7 +231,7 @@
   // Centraliza o diagrama e escolhe um zoom (até 100%) em que ele caiba inteiro.
   // animar: desliza até lá (botão ↺); sem animar, vai direto (primeira renderização).
   function ajustarATela(animar) {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     var tamanho = tamanhoNaturalSvg(svg);
     var larguraCanvas = elCanvas.clientWidth;
@@ -271,7 +271,7 @@
   // o que fica fora é cortado (inclusive na exportação SVG/PNG).
   // manterPosicao: compensa o pan para o diagrama não "pular" na tela.
   function ajustarViewBoxAoConteudo(manterPosicao) {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var grafo = svg && svg.querySelector("g.graph");
     if (!grafo) return;
     var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -337,7 +337,7 @@
   }
 
   function aplicarPosicoesEquipamentos() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     svg.querySelectorAll("g.node").forEach(function (node) {
       var idNode = idEquipamentoDoNode(node);

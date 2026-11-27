@@ -155,7 +155,7 @@
   // ---- Ir até um equipamento ou cabo ----------------------------------------------
   // Centraliza (com zoom de pelo menos 100%), seleciona e pisca o contorno.
   function centralizarElementoNaTela(el) {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg || !el) return;
     var r = el.getBoundingClientRect(), s = svg.getBoundingClientRect(), area = elCanvas.getBoundingClientRect();
     var escala = Math.max(1, canvasView.scale);
@@ -168,14 +168,14 @@
     setTimeout(function () { el.classList.remove("piscar-foco"); }, 1800);
   }
   function focarEquipamento(id) {
-    var no = obterNodePorId(elCanvas.querySelector("svg"), id);
+    var no = obterNodePorId(elCanvas.querySelector(":scope > svg"), id);
     if (!no) return false;
     definirSelecao([id]);
     centralizarElementoNaTela(no);
     return true;
   }
   function focarCabo(indice) {
-    var svg = elCanvas.querySelector("svg"), aresta = svg && svg.querySelector('g.edge[id="edge_' + indice + '"]');
+    var svg = elCanvas.querySelector(":scope > svg"), aresta = svg && svg.querySelector('g.edge[id="edge_' + indice + '"]');
     if (!aresta) return false;
     definirSelecao([]);
     selecionarCabo(indice);
@@ -205,7 +205,9 @@
     fundo.querySelector("[data-fechar]").addEventListener("click", fechar);
     fundo.addEventListener("click", function (e) { if (e.target === fundo) fechar(); });
     fundo.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); fechar(); } });
-    return { fundo: fundo, corpo: fundo.querySelector(".vf-corpo"), fechar: fechar, abrir: function () { mostrarModalBackdrop(fundo); } };
+    // Abrir já põe o foco dentro da janela (no ×): sem isso o Esc não chega a ela
+    // quando não há outro botão para focar (ex.: diagrama vazio).
+    return { fundo: fundo, corpo: fundo.querySelector(".vf-corpo"), fechar: fechar, abrir: function () { mostrarModalBackdrop(fundo); fundo.querySelector("[data-fechar]").focus(); } };
   }
 
   var NOMES_NIVEL = { erro: "Erro", aviso: "Aviso", dica: "Dica" };

@@ -12,7 +12,7 @@
   }
 
   function aplicarBusca() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var termo = normalizarTextoEquipamento(elBusca.value);
     busca.encontrados = [];
     if (svg) {
@@ -104,7 +104,7 @@
 
   function aplicarCaminho() {
     if (!caminhoAberto()) return;
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var de = elCaminhoDe.value, para = elCaminhoPara.value;
     elCaminhoResultado.classList.remove("sem-resultado");
     if (svg) svg.querySelectorAll("g.node, g.edge").forEach(function (el) { el.classList.remove("apagado", "encontrado", "encontrado-atual", "caminho"); });
@@ -154,7 +154,7 @@
     elCaminhoBar.classList.add("hidden");
     btnCaminho.classList.remove("active");
     btnCaminho.setAttribute("aria-expanded", "false");
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (svg) svg.querySelectorAll("g.edge.caminho").forEach(function (el) { el.classList.remove("caminho"); });
     aplicarBusca();
   }

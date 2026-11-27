@@ -171,7 +171,7 @@
 
   async function atualizarPrevia() {
     var minha = ++geracaoPrevia;
-    var temDiagrama = !!elCanvas.querySelector("svg");
+    var temDiagrama = !!elCanvas.querySelector(":scope > svg");
     btnExportarPdf.disabled = !temDiagrama;
     if (!temDiagrama) {
       elPrevia.innerHTML = '<div class="previa-vazia">Adicione equipamentos para ver a prévia.</div>';
@@ -327,7 +327,7 @@
   // então usa o modo imagem).
   async function montarPdfVetorial(JsPdf) {
     await carregarSvg2Pdf();
-    var svgEl = elCanvas.querySelector("svg");
+    var svgEl = elCanvas.querySelector(":scope > svg");
     var preparado = await prepararSvgSeguroParaPng(svgEl);
     var svg = preparado.svg;
     // O gerador de PDF não entende paint-order: o contorno claro dos textos sobre o
@@ -414,7 +414,7 @@
   }
 
   async function exportarPdf() {
-    if (!elCanvas.querySelector("svg")) { mostrarErro("Gere o diagrama antes de exportar o PDF."); return; }
+    if (!elCanvas.querySelector(":scope > svg")) { mostrarErro("Gere o diagrama antes de exportar o PDF."); return; }
     btnExportarPdf.disabled = true;
     btnExportarPdf.dataset.gerando = "1";
     btnExportarPdf.textContent = "Gerando PDF...";
@@ -438,13 +438,13 @@
     } finally {
       delete btnExportarPdf.dataset.gerando;
       btnExportarPdf.textContent = "Baixar " + configPagina.saida.toUpperCase();
-      btnExportarPdf.disabled = !elCanvas.querySelector("svg");
+      btnExportarPdf.disabled = !elCanvas.querySelector(":scope > svg");
     }
   }
 
   // PNG ou JPG com a mesma página do PDF (formato, orientação, margem, cabeçalho e legenda).
   async function exportarImagem() {
-    if (!elCanvas.querySelector("svg")) { mostrarErro("Gere o diagrama antes de baixar a imagem."); return; }
+    if (!elCanvas.querySelector(":scope > svg")) { mostrarErro("Gere o diagrama antes de baixar a imagem."); return; }
     var jpg = configPagina.saida === "jpg", tipo = jpg ? "JPG" : "PNG";
     btnExportarPdf.disabled = true;
     btnExportarPdf.dataset.gerando = "1";
@@ -479,7 +479,7 @@
     } finally {
       delete btnExportarPdf.dataset.gerando;
       btnExportarPdf.textContent = "Baixar " + configPagina.saida.toUpperCase();
-      btnExportarPdf.disabled = !elCanvas.querySelector("svg");
+      btnExportarPdf.disabled = !elCanvas.querySelector(":scope > svg");
     }
   }
 

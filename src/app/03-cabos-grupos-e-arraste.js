@@ -362,7 +362,7 @@
 
   function rotearCabosOrtogonalmente() {
     prepararContornoDoMapa();
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     var pontos = obterPontosDasPortas(svg);
     var rotas = [];
@@ -520,7 +520,7 @@
   // mas eles ficam na posição salva (arrastada/organizada). Redesenha cada caixa
   // em volta dos membros, com o rótulo no topo, na mesma distância de antes.
   function ajustarCaixasDosGrupos() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     var nomes = nomesDosGrupos(estado);
     var nosPorId = {};
@@ -605,7 +605,7 @@
   }
 
   function separarGruposSobrepostos(fixoId) {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return false;
     var nosPorId = {};
     svg.querySelectorAll("g.node").forEach(function (node) { var id = idEquipamentoDoNode(node); if (id) nosPorId[id] = node; });
@@ -663,7 +663,7 @@
   // o lado de menor distância (o recém-arrastado fica parado). Retorna true se moveu.
   var ESPACO_ENTRE_EQUIPAMENTOS = 16;
   function separarEquipamentosSobrepostos(fixoId) {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return false;
     var porId = {};
     estado.equipamentos.forEach(function (eq) { porId[eq.id] = eq; });
@@ -765,7 +765,7 @@
   }
 
   function ativarArrasteDosEquipamentos() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     var viewBox = svg.viewBox && svg.viewBox.baseVal;
     svg.querySelectorAll("g.node").forEach(function (node) {
@@ -954,7 +954,7 @@
     return estado.equipamentos.filter(function (eq) { return selecao[eq.id]; }).map(function (eq) { return eq.id; });
   }
   function aplicarSelecaoNoSvg() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (svg) svg.querySelectorAll("g.node").forEach(function (node) {
       node.classList.toggle("selecionado", !!selecao[idEquipamentoDoNode(node)]);
     });
@@ -1029,7 +1029,7 @@
   // Registrado antes do pan (05-zoom…): com Shift, o pan nem começa.
   var inicioCliqueVazio = null;
   elCanvas.addEventListener("pointerdown", function (event) {
-    if (event.button !== 0 || !elCanvas.querySelector("svg")) return;
+    if (event.button !== 0 || !elCanvas.querySelector(":scope > svg")) return;
     if (!event.shiftKey) { inicioCliqueVazio = { x: event.clientX, y: event.clientY }; return; }
     event.stopImmediatePropagation();
     event.preventDefault();
@@ -1163,7 +1163,7 @@
     var tecla = String(event.key).toLowerCase();
     if (ctrl && !event.altKey && tecla === "z") { event.preventDefault(); (event.shiftKey ? btnRefazer : btnDesfazer).click(); return; }
     if (ctrl && !event.altKey && tecla === "y") { event.preventDefault(); btnRefazer.click(); return; }
-    if (ctrl && tecla === "a" && elCanvas.querySelector("svg")) { event.preventDefault(); definirSelecao(estado.equipamentos.map(function (eq) { return eq.id; })); return; }
+    if (ctrl && tecla === "a" && elCanvas.querySelector(":scope > svg")) { event.preventDefault(); definirSelecao(estado.equipamentos.map(function (eq) { return eq.id; })); return; }
     if (ctrl && tecla === "c" && idsSelecionados().length) {
       event.preventDefault();
       var n = copiarSelecao().equipamentos.length;
@@ -1231,7 +1231,7 @@
   }
 
   function desenharAnotacoes() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var grafo = svg && svg.querySelector("g.graph");
     if (!grafo) return;
     grafo.querySelectorAll("g.anotacao").forEach(function (g) { g.remove(); });
@@ -1322,7 +1322,7 @@
 
   // Ponto do centro da área visível, nas coordenadas do desenho.
   function centroVisivelNoDesenho() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var grafo = svg && svg.querySelector("g.graph");
     if (!grafo) return { x: 0, y: 0 };
     var area = elCanvas.getBoundingClientRect();
@@ -1389,7 +1389,7 @@
   }
 
   function criarAnotacao() {
-    if (!elCanvas.querySelector("svg")) { avisar("Adicione equipamentos antes de criar anotações."); return; }
+    if (!elCanvas.querySelector(":scope > svg")) { avisar("Adicione equipamentos antes de criar anotações."); return; }
     if (listaAnotacoes().length >= LIMITES.anotacoes) { avisar("Limite de " + LIMITES.anotacoes + " anotações por diagrama atingido."); return; }
     var centro = centroVisivelNoDesenho();
     abrirEditorAnotacao({ id: "nota_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), texto: "", x: Math.round(centro.x - 90), y: Math.round(centro.y - 20), cor: Esquema.CORES_ANOTACAO[0] }, true);
@@ -1409,7 +1409,7 @@
   }
 
   function ativarArrasteDosCabos() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     var viewBox = svg.viewBox && svg.viewBox.baseVal;
     svg.querySelectorAll("g.edge").forEach(function (aresta) {

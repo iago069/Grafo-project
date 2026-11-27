@@ -566,7 +566,7 @@
 
   var textoZoomAtual = "";
   function aplicarCanvasView() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (svg) {
       limitarPan(svg);
       // translate3d: fica na GPU; com .interagindo (will-change) o movimento nem repinta.
@@ -677,7 +677,7 @@
   // Centraliza o diagrama e escolhe um zoom (até 100%) em que ele caiba inteiro.
   // animar: desliza até lá (botão ↺); sem animar, vai direto (primeira renderização).
   function ajustarATela(animar) {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     var tamanho = tamanhoNaturalSvg(svg);
     var larguraCanvas = elCanvas.clientWidth;
@@ -717,7 +717,7 @@
   // o que fica fora é cortado (inclusive na exportação SVG/PNG).
   // manterPosicao: compensa o pan para o diagrama não "pular" na tela.
   function ajustarViewBoxAoConteudo(manterPosicao) {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var grafo = svg && svg.querySelector("g.graph");
     if (!grafo) return;
     var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -783,7 +783,7 @@
   }
 
   function aplicarPosicoesEquipamentos() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     svg.querySelectorAll("g.node").forEach(function (node) {
       var idNode = idEquipamentoDoNode(node);
@@ -1283,7 +1283,7 @@
 
   function rotearCabosOrtogonalmente() {
     prepararContornoDoMapa();
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     var pontos = obterPontosDasPortas(svg);
     var rotas = [];
@@ -1441,7 +1441,7 @@
   // mas eles ficam na posição salva (arrastada/organizada). Redesenha cada caixa
   // em volta dos membros, com o rótulo no topo, na mesma distância de antes.
   function ajustarCaixasDosGrupos() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     var nomes = nomesDosGrupos(estado);
     var nosPorId = {};
@@ -1526,7 +1526,7 @@
   }
 
   function separarGruposSobrepostos(fixoId) {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return false;
     var nosPorId = {};
     svg.querySelectorAll("g.node").forEach(function (node) { var id = idEquipamentoDoNode(node); if (id) nosPorId[id] = node; });
@@ -1584,7 +1584,7 @@
   // o lado de menor distância (o recém-arrastado fica parado). Retorna true se moveu.
   var ESPACO_ENTRE_EQUIPAMENTOS = 16;
   function separarEquipamentosSobrepostos(fixoId) {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return false;
     var porId = {};
     estado.equipamentos.forEach(function (eq) { porId[eq.id] = eq; });
@@ -1686,7 +1686,7 @@
   }
 
   function ativarArrasteDosEquipamentos() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     var viewBox = svg.viewBox && svg.viewBox.baseVal;
     svg.querySelectorAll("g.node").forEach(function (node) {
@@ -1875,7 +1875,7 @@
     return estado.equipamentos.filter(function (eq) { return selecao[eq.id]; }).map(function (eq) { return eq.id; });
   }
   function aplicarSelecaoNoSvg() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (svg) svg.querySelectorAll("g.node").forEach(function (node) {
       node.classList.toggle("selecionado", !!selecao[idEquipamentoDoNode(node)]);
     });
@@ -1950,7 +1950,7 @@
   // Registrado antes do pan (05-zoom…): com Shift, o pan nem começa.
   var inicioCliqueVazio = null;
   elCanvas.addEventListener("pointerdown", function (event) {
-    if (event.button !== 0 || !elCanvas.querySelector("svg")) return;
+    if (event.button !== 0 || !elCanvas.querySelector(":scope > svg")) return;
     if (!event.shiftKey) { inicioCliqueVazio = { x: event.clientX, y: event.clientY }; return; }
     event.stopImmediatePropagation();
     event.preventDefault();
@@ -2084,7 +2084,7 @@
     var tecla = String(event.key).toLowerCase();
     if (ctrl && !event.altKey && tecla === "z") { event.preventDefault(); (event.shiftKey ? btnRefazer : btnDesfazer).click(); return; }
     if (ctrl && !event.altKey && tecla === "y") { event.preventDefault(); btnRefazer.click(); return; }
-    if (ctrl && tecla === "a" && elCanvas.querySelector("svg")) { event.preventDefault(); definirSelecao(estado.equipamentos.map(function (eq) { return eq.id; })); return; }
+    if (ctrl && tecla === "a" && elCanvas.querySelector(":scope > svg")) { event.preventDefault(); definirSelecao(estado.equipamentos.map(function (eq) { return eq.id; })); return; }
     if (ctrl && tecla === "c" && idsSelecionados().length) {
       event.preventDefault();
       var n = copiarSelecao().equipamentos.length;
@@ -2152,7 +2152,7 @@
   }
 
   function desenharAnotacoes() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var grafo = svg && svg.querySelector("g.graph");
     if (!grafo) return;
     grafo.querySelectorAll("g.anotacao").forEach(function (g) { g.remove(); });
@@ -2243,7 +2243,7 @@
 
   // Ponto do centro da área visível, nas coordenadas do desenho.
   function centroVisivelNoDesenho() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var grafo = svg && svg.querySelector("g.graph");
     if (!grafo) return { x: 0, y: 0 };
     var area = elCanvas.getBoundingClientRect();
@@ -2310,7 +2310,7 @@
   }
 
   function criarAnotacao() {
-    if (!elCanvas.querySelector("svg")) { avisar("Adicione equipamentos antes de criar anotações."); return; }
+    if (!elCanvas.querySelector(":scope > svg")) { avisar("Adicione equipamentos antes de criar anotações."); return; }
     if (listaAnotacoes().length >= LIMITES.anotacoes) { avisar("Limite de " + LIMITES.anotacoes + " anotações por diagrama atingido."); return; }
     var centro = centroVisivelNoDesenho();
     abrirEditorAnotacao({ id: "nota_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), texto: "", x: Math.round(centro.x - 90), y: Math.round(centro.y - 20), cor: Esquema.CORES_ANOTACAO[0] }, true);
@@ -2330,7 +2330,7 @@
   }
 
   function ativarArrasteDosCabos() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     var viewBox = svg.viewBox && svg.viewBox.baseVal;
     svg.querySelectorAll("g.edge").forEach(function (aresta) {
@@ -2385,7 +2385,7 @@
   }
 
   function aplicarBusca() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var termo = normalizarTextoEquipamento(elBusca.value);
     busca.encontrados = [];
     if (svg) {
@@ -2477,7 +2477,7 @@
 
   function aplicarCaminho() {
     if (!caminhoAberto()) return;
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var de = elCaminhoDe.value, para = elCaminhoPara.value;
     elCaminhoResultado.classList.remove("sem-resultado");
     if (svg) svg.querySelectorAll("g.node, g.edge").forEach(function (el) { el.classList.remove("apagado", "encontrado", "encontrado-atual", "caminho"); });
@@ -2527,7 +2527,7 @@
     elCaminhoBar.classList.add("hidden");
     btnCaminho.classList.remove("active");
     btnCaminho.setAttribute("aria-expanded", "false");
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (svg) svg.querySelectorAll("g.edge.caminho").forEach(function (el) { el.classList.remove("caminho"); });
     aplicarBusca();
   }
@@ -2665,7 +2665,7 @@
   // ==== 05-zoom-modais-e-editor.js: zoom, toque, barra lateral, modais e editor de equipamento/cabo (parte de assets/js/editor/app.js; npm run montar) ====
   // Duplo clique (ou Enter com o cabo focado) abre o editor do cabo.
   function ativarEdicaoDosCabos() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     svg.querySelectorAll("g.edge").forEach(function (aresta) {
       var conexao = conexaoDaAresta(aresta);
@@ -2768,7 +2768,7 @@
     new ResizeObserver(function () {
       var w = elCanvas.clientWidth, h = elCanvas.clientHeight;
       tamanhoAreaCanvas = { w: w, h: h };
-      if (tamanhoCanvasAnterior && elCanvas.querySelector("svg") && (w !== tamanhoCanvasAnterior.w || h !== tamanhoCanvasAnterior.h)) {
+      if (tamanhoCanvasAnterior && elCanvas.querySelector(":scope > svg") && (w !== tamanhoCanvasAnterior.w || h !== tamanhoCanvasAnterior.h)) {
         canvasView.x += (w - tamanhoCanvasAnterior.w) / 2;
         canvasView.y += (h - tamanhoCanvasAnterior.h) / 2;
         aplicarCanvasView();
@@ -4927,7 +4927,7 @@
 
   // Ponto do mouse nas coordenadas do desenho (as mesmas das posições dos equipamentos).
   function pontoNoDesenho(event) {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var grafo = svg && svg.querySelector("g.graph");
     if (!grafo) return null;
     var p = svg.createSVGPoint();
@@ -4960,7 +4960,7 @@
 
   // Troca só um desenho na tela (durante o arraste), mantendo a ordem.
   function redesenharUm(d) {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var antigo = svg && svg.querySelector('g.desenho[data-desenho="' + d.id + '"]');
     var grupo = antigo ? antigo.parentNode : svg && svg.querySelector("g.camada-desenhos");
     if (!grupo) { desenharDesenhos(); return; }
@@ -5029,7 +5029,7 @@
   }
 
   function desenharDesenhos() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var grafo = svg && svg.querySelector("g.graph");
     if (!grafo) return;
     var antigo = grafo.querySelector("g.camada-desenhos");
@@ -5517,7 +5517,7 @@
   // abaixo dos equipamentos (senão ficam longe e o zoom vai lá embaixo).
   function arrumarDepoisDeOrganizar() {
     estado.conexoes.forEach(function (c) { delete c.rota; delete c.etiqueta; });
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var grafo = svg && svg.querySelector("g.graph");
     var m = grafo && grafo.getScreenCTM();
     if (!m) return false;
@@ -5554,7 +5554,7 @@
 
   function selecionarCabo(indice) {
     caboSelecionado = indice;
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (svg) {
       svg.querySelectorAll("g.edge.cabo-selecionado").forEach(function (a) { a.classList.remove("cabo-selecionado"); });
       if (indice != null) { var a = svg.querySelector('g.edge[id="edge_' + indice + '"]'); if (a) a.classList.add("cabo-selecionado"); }
@@ -5565,7 +5565,7 @@
   }
 
   function desenharAlcasDaRota() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var grafo = svg && svg.querySelector("g.graph");
     if (!grafo) return;
     grafo.querySelectorAll("g.rota-alcas").forEach(function (g) { g.remove(); });
@@ -5601,7 +5601,7 @@
     if (k + 1 === P.length - 1) { var m2 = toco(P[k + 1], P[k]); P.splice(k + 1, 0, { x: m2.x, y: m2.y }, { x: m2.x, y: m2.y }); }
     if (k === 0) { var m1 = toco(P[0], P[1]); P.splice(1, 0, { x: m1.x, y: m1.y }, { x: m1.x, y: m1.y }); k += 2; }
     var moveu = false;
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var aresta = svg && svg.querySelector('g.edge[id="edge_' + indice + '"]');
     var caminho = aresta && aresta.querySelector("path");
     var alcaArrastada = event.currentTarget;
@@ -5628,7 +5628,7 @@
 
   // Clique no cabo seleciona (alças da rota e barra com "Rota automática").
   function ativarSelecaoDosCabos() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     svg.querySelectorAll("g.edge").forEach(function (aresta) {
       var m = /^edge_(\d+)$/.exec(aresta.id || "");
@@ -5782,7 +5782,7 @@
   var ligacao = { no: null, timer: 0 };
 
   function caixaNoDesenho(elemento) {
-    var svg = elCanvas.querySelector("svg"), grafo = svg && svg.querySelector("g.graph");
+    var svg = elCanvas.querySelector(":scope > svg"), grafo = svg && svg.querySelector("g.graph");
     var m = grafo && grafo.getScreenCTM();
     if (!m) return null;
     var inv = m.inverse(), r = elemento.getBoundingClientRect(), pts = [[r.left, r.top], [r.right, r.bottom]].map(function (c) {
@@ -5801,7 +5801,7 @@
     if (ferramentaAtual !== "selecionar" || arrastandoEquipamento || document.body.classList.contains("arrastando-desenho")) return;
     if (ligacao.no === no) return;
     esconderBolinhas();
-    var svg = elCanvas.querySelector("svg"), grafo = svg && svg.querySelector("g.graph");
+    var svg = elCanvas.querySelector(":scope > svg"), grafo = svg && svg.querySelector("g.graph");
     var c = caixaNoDesenho(no);
     if (!grafo || !c) return;
     ligacao.no = no;
@@ -5828,7 +5828,7 @@
     event.preventDefault();
     clearTimeout(ligacao.timer);
     var origem = idEquipamentoDoNode(noOrigem);
-    var svg = elCanvas.querySelector("svg"), grafo = svg.querySelector("g.graph");
+    var svg = elCanvas.querySelector(":scope > svg"), grafo = svg.querySelector("g.graph");
     var linha = el("path", { "class": "ligar-linha", d: "" }, grafo);
     var alvo = null;
     function marcarAlvo(no) {
@@ -5864,7 +5864,7 @@
   }
 
   function ativarLigacaoPeloMouse() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     ligacao.no = null;
     svg.querySelectorAll("g.node").forEach(function (no) {
@@ -5915,7 +5915,7 @@
   }
 
   function desenharLinksDeDiagrama() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     var chip = document.getElementById("voltarDiagrama");
     if (chip && voltarPara && (voltarPara === projetoAtual || !projetos[voltarPara])) { chip.hidden = true; voltarPara = null; }
@@ -5960,7 +5960,7 @@
     try { return JSON.parse(localStorage.getItem(chaveCamadas()) || "{}") || {}; } catch (e) { return {}; }
   }
   function aplicarCamadas() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     var ocultas = camadasOcultas();
     CAMADAS.forEach(function (c) {
@@ -6153,7 +6153,7 @@
   // (a LAG conta uma vez), com a cor do cabo, as pontas e o selo curto.
   var LEGENDA_MAX = 30;
   function desenharLegendaCabos() {
-    var svg = elCanvas.querySelector("svg"), grafo = svg && svg.querySelector("g.graph");
+    var svg = elCanvas.querySelector(":scope > svg"), grafo = svg && svg.querySelector("g.graph");
     if (!grafo) return;
     var antiga = grafo.querySelector("g.legenda-cabos");
     if (antiga) antiga.remove();
@@ -6666,7 +6666,7 @@
   }
 
   function aplicarImagensNoSvg(dados) {
-    var svgEl = elCanvas.querySelector("svg");
+    var svgEl = elCanvas.querySelector(":scope > svg");
     if (!svgEl) return;
 
     var porId = {};
@@ -6826,7 +6826,7 @@
   // cabo sai pela lateral; na horizontal, se sai por cima/baixo) até a porta dele
   // ficar na mesma linha da porta do outro lado. O cabo sai reto, sem degrau.
   function alinharPortasDasPontas() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return false;
     var pontos = obterPontosDasPortas(svg), vizinhos = {}, mudou = false;
     estado.conexoes.forEach(function (c) {
@@ -6914,7 +6914,7 @@
   // O Graphviz calcula o layout de cada grupo sozinho, com caixas do tamanho
   // exato de cada equipamento (medido no desenho atual, já com as portas).
   function posicionarGruposLadoALado() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg || !vizInstancia) return false;
     var tamanhos = {}, somaX = 0, somaY = 0, n = 0;
     estado.equipamentos.forEach(function (eq) {
@@ -7016,7 +7016,7 @@
   // equipamentos fica alto e estreito. Grava eq.posicao; retorna false se não
   // houver o que medir.
   function posicionarEmGrade() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return false;
     var larguraMax = 0, alturaMax = 0, somaX = 0, somaY = 0, n = 0;
     estado.equipamentos.forEach(function (eq) {
@@ -7149,7 +7149,7 @@
   }
 
   function posicionarEmEstrela() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg || !vizInstancia) return false;
     var tam = {}, somaX = 0, somaY = 0, n = 0;
     estado.equipamentos.forEach(function (eq) {
@@ -7403,7 +7403,7 @@
     nomesProjetos: function () { return Object.keys(projetos); },
     // Desenho atual como SVG completo (moldura e imagens embutidas); "" sem diagrama.
     svgDoDiagrama: async function () {
-      var svgEl = elCanvas.querySelector("svg");
+      var svgEl = elCanvas.querySelector(":scope > svg");
       if (!svgEl) return "";
       var copia = await prepararSvgParaExportacao(svgEl, false);
       adicionarMolduraDeExportacao(copia);
@@ -7587,7 +7587,7 @@
   var movimentoReduzido = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
   var timerRevelar = null;
   function revelarDiagrama() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg || movimentoReduzido.matches) return;
     svg.querySelectorAll("g.node").forEach(function (no, i) { no.style.setProperty("--i", Math.min(i, 30)); });
     svg.querySelectorAll("g.edge").forEach(function (aresta, i) {
@@ -7603,7 +7603,7 @@
 
   // Passar o mouse num equipamento acende os cabos dele e os vizinhos; o resto esmaece.
   function ativarFocoAoPassar() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     var arestasPorEquip = {};
     svg.querySelectorAll("g.edge").forEach(function (aresta) {
@@ -7658,7 +7658,7 @@
     // a renderização recalcula (posições): não vira um passo a mais no desfazer.
     // Se há uma mudança pendente (ex.: arrastar), ela é registrada no fim, junto.
     var jaRegistrado = JSON.stringify(estado) === ultimoEstadoHistorico;
-    var svgAntigo = elCanvas.querySelector("svg");
+    var svgAntigo = elCanvas.querySelector(":scope > svg");
     var ancoraAntiga =svgAntigo && !ajustarNaProximaRenderizacao ? ancoraDoSvg(svgAntigo) : null;
     var focado = document.activeElement && document.activeElement.closest ? document.activeElement.closest("#canvas g.node") : null;
     var idFocado = focado ? idEquipamentoDoNode(focado) : null;
@@ -7702,7 +7702,7 @@
         // O viewBox novo pode ter outra origem: compensa o pan para o
         // diagrama continuar no mesmo lugar da tela.
         if (ancoraAntiga) {
-          var ancoraNova = ancoraDoSvg(elCanvas.querySelector("svg"));
+          var ancoraNova = ancoraDoSvg(elCanvas.querySelector(":scope > svg"));
           canvasView.x += (ancoraAntiga.x - ancoraNova.x) * canvasView.scale;
           canvasView.y += (ancoraAntiga.y - ancoraNova.y) * canvasView.scale;
         }
@@ -7717,14 +7717,14 @@
       aplicarBusca();
       aplicarCaminho();
       aplicarImagensNoSvg(estado);
-      girarNomesDasPortasEmPe(elCanvas.querySelector("svg"));
+      girarNomesDasPortasEmPe(elCanvas.querySelector(":scope > svg"));
       desenharLinksDeDiagrama();
       aplicarCamadas();
       atualizarLegenda(estado);
       btnCopiar.disabled = false;
       btnBaixar.disabled = false;
       if (idFocado) {
-        var noFocado = obterNodePorId(elCanvas.querySelector("svg"), idFocado);
+        var noFocado = obterNodePorId(elCanvas.querySelector(":scope > svg"), idFocado);
         // Devolver o foco não é "clicar" no equipamento: não mexe na seleção.
         if (noFocado) {
           focoPorCliqueComModificador = true;
@@ -7743,7 +7743,7 @@
   // ninguém, o SVG atual já está certo; basta refazer as caixas dos grupos, os
   // cabos, a legenda e a área do desenho. Retorna false quando precisa do gerar().
   function soltarSemRedesenhar(fixoId) {
-    if (!vizInstancia || !elCanvas.querySelector("svg") || !ultimoDot) return false;
+    if (!vizInstancia || !elCanvas.querySelector(":scope > svg") || !ultimoDot) return false;
     var dot;
     try { dot = gerarDot(estado, direcaoEfetiva()); } catch (e) { return false; }
     if (dot !== ultimoDot) return false;
@@ -7786,7 +7786,7 @@
     elCanvas.innerHTML = desenho.svg;
     // Mesmo SVG = mesmos centros: mede (getBBox de cada equipamento) só na primeira vez.
     if (desenho.centros) centrosBase = Object.assign({}, desenho.centros);
-    else { registrarCentrosBase(elCanvas.querySelector("svg")); desenho.centros = Object.assign({}, centrosBase); }
+    else { registrarCentrosBase(elCanvas.querySelector(":scope > svg")); desenho.centros = Object.assign({}, centrosBase); }
   }
   // Últimos desenhos do Graphviz pelo texto DOT. O gerar renderiza várias vezes
   // seguidas (portas, separação, grupos) e quase sempre com o mesmo DOT (as
@@ -8133,7 +8133,7 @@
 
   // ---- Posição ----
   function caixaDosEquipamentos() {
-    var svg = elCanvas.querySelector("svg"), caixa = null;
+    var svg = elCanvas.querySelector(":scope > svg"), caixa = null;
     if (svg) svg.querySelectorAll("g.node").forEach(function (n) {
       try {
         var b = n.getBBox(), t = translateDoElemento(n);
@@ -8153,7 +8153,7 @@
   }
   // Caixa (em coordenadas do mapa) das regiões visíveis.
   function caixaDasRegioesVisiveis() {
-    var svg = elCanvas.querySelector("svg"), caixa = null;
+    var svg = elCanvas.querySelector(":scope > svg"), caixa = null;
     if (!svg) return null;
     svg.querySelectorAll("g.camada-mapa g.mapa-regioes > path").forEach(function (p) {
       try {
@@ -8204,7 +8204,7 @@
   function pontoNoMunicipio(nome, ordem) {
     var i = regiaoPorNome(nome);
     if (i < 0) return null;
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var path = svg && svg.querySelector('g.camada-mapa g.mapa-regioes > path[data-regiao="' + i + '"]');
     if (!path) return null;
     var p = pontoInterno(path);
@@ -8385,7 +8385,7 @@
   }
   // Tamanho do equipamento no desenho (o que está na tela agora).
   function tamanhoDoNo(eq) {
-    var svg = elCanvas.querySelector("svg"), no = svg && obterNodePorId(svg, eq.id);
+    var svg = elCanvas.querySelector(":scope > svg"), no = svg && obterNodePorId(svg, eq.id);
     try { var b = no && no.getBBox(); if (b && b.width) return { w: b.width, h: b.height }; } catch (e) {}
     return { w: 220, h: 200 };
   }
@@ -8458,7 +8458,7 @@
 
   // ---- Desenho ----
   function desenharMapa() {
-    var svg = elCanvas.querySelector("svg"), grafo = svg && svg.querySelector("g.graph");
+    var svg = elCanvas.querySelector(":scope > svg"), grafo = svg && svg.querySelector("g.graph");
     if (!grafo) return;
     var antigo = grafo.querySelector("g.camada-mapa");
     if (antigo) antigo.remove();
@@ -8838,7 +8838,7 @@
   function montarMapaDepoisDeCriar() {
     var inicio = Date.now();
     (function conferir() {
-      var svg = elCanvas.querySelector("svg");
+      var svg = elCanvas.querySelector(":scope > svg");
       var prontos = svg && estado.equipamentos.length && svg.querySelectorAll("g.node").length === estado.equipamentos.length;
       if (!prontos) { if (Date.now() - inicio < 15000) setTimeout(conferir, 150); return; }
       montarMapaAutomatico({ uf: "AUTO", minimoCidades: 2 }).catch(function () {});
@@ -8859,7 +8859,7 @@
   function esperarMapaDesenhado(depois) {
     var inicio = Date.now();
     (function conferir() {
-      var svg = elCanvas.querySelector("svg");
+      var svg = elCanvas.querySelector(":scope > svg");
       if (svg && svg.querySelector("g.camada-mapa g.mapa-regioes > path")) { depois(); return; }
       if (Date.now() - inicio < 8000) setTimeout(conferir, 80);
     })();
@@ -9995,7 +9995,7 @@
 
   btnBaixar.addEventListener("click", async function () {
     if (!ultimoDot) return;
-    var svgEl = elCanvas.querySelector("svg");
+    var svgEl = elCanvas.querySelector(":scope > svg");
     if (!svgEl) return;
 
     try {
@@ -10093,7 +10093,7 @@
   // quantos pixels por unidade do viewBox (pt do Graphviz); padrão 2.
   async function rasterizarDiagrama(opcoes) {
     opcoes = opcoes || {};
-    var svgEl = elCanvas.querySelector("svg");
+    var svgEl = elCanvas.querySelector(":scope > svg");
     if (!svgEl) throw new Error("Gere o diagrama antes de exportar.");
     var preparado = await prepararSvgSeguroParaPng(svgEl);
     if (opcoes.moldura !== false) adicionarMolduraDeExportacao(preparado.svg, opcoes.aspecto);
@@ -10594,7 +10594,7 @@
   // ---- Ir até um equipamento ou cabo ----------------------------------------------
   // Centraliza (com zoom de pelo menos 100%), seleciona e pisca o contorno.
   function centralizarElementoNaTela(el) {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg || !el) return;
     var r = el.getBoundingClientRect(), s = svg.getBoundingClientRect(), area = elCanvas.getBoundingClientRect();
     var escala = Math.max(1, canvasView.scale);
@@ -10607,14 +10607,14 @@
     setTimeout(function () { el.classList.remove("piscar-foco"); }, 1800);
   }
   function focarEquipamento(id) {
-    var no = obterNodePorId(elCanvas.querySelector("svg"), id);
+    var no = obterNodePorId(elCanvas.querySelector(":scope > svg"), id);
     if (!no) return false;
     definirSelecao([id]);
     centralizarElementoNaTela(no);
     return true;
   }
   function focarCabo(indice) {
-    var svg = elCanvas.querySelector("svg"), aresta = svg && svg.querySelector('g.edge[id="edge_' + indice + '"]');
+    var svg = elCanvas.querySelector(":scope > svg"), aresta = svg && svg.querySelector('g.edge[id="edge_' + indice + '"]');
     if (!aresta) return false;
     definirSelecao([]);
     selecionarCabo(indice);
@@ -10644,7 +10644,9 @@
     fundo.querySelector("[data-fechar]").addEventListener("click", fechar);
     fundo.addEventListener("click", function (e) { if (e.target === fundo) fechar(); });
     fundo.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); fechar(); } });
-    return { fundo: fundo, corpo: fundo.querySelector(".vf-corpo"), fechar: fechar, abrir: function () { mostrarModalBackdrop(fundo); } };
+    // Abrir já põe o foco dentro da janela (no ×): sem isso o Esc não chega a ela
+    // quando não há outro botão para focar (ex.: diagrama vazio).
+    return { fundo: fundo, corpo: fundo.querySelector(".vf-corpo"), fechar: fechar, abrir: function () { mostrarModalBackdrop(fundo); fundo.querySelector("[data-fechar]").focus(); } };
   }
 
   var NOMES_NIVEL = { erro: "Erro", aviso: "Aviso", dica: "Dica" };
@@ -11010,7 +11012,7 @@
 
   async function atualizarPrevia() {
     var minha = ++geracaoPrevia;
-    var temDiagrama = !!elCanvas.querySelector("svg");
+    var temDiagrama = !!elCanvas.querySelector(":scope > svg");
     btnExportarPdf.disabled = !temDiagrama;
     if (!temDiagrama) {
       elPrevia.innerHTML = '<div class="previa-vazia">Adicione equipamentos para ver a prévia.</div>';
@@ -11166,7 +11168,7 @@
   // então usa o modo imagem).
   async function montarPdfVetorial(JsPdf) {
     await carregarSvg2Pdf();
-    var svgEl = elCanvas.querySelector("svg");
+    var svgEl = elCanvas.querySelector(":scope > svg");
     var preparado = await prepararSvgSeguroParaPng(svgEl);
     var svg = preparado.svg;
     // O gerador de PDF não entende paint-order: o contorno claro dos textos sobre o
@@ -11253,7 +11255,7 @@
   }
 
   async function exportarPdf() {
-    if (!elCanvas.querySelector("svg")) { mostrarErro("Gere o diagrama antes de exportar o PDF."); return; }
+    if (!elCanvas.querySelector(":scope > svg")) { mostrarErro("Gere o diagrama antes de exportar o PDF."); return; }
     btnExportarPdf.disabled = true;
     btnExportarPdf.dataset.gerando = "1";
     btnExportarPdf.textContent = "Gerando PDF...";
@@ -11277,13 +11279,13 @@
     } finally {
       delete btnExportarPdf.dataset.gerando;
       btnExportarPdf.textContent = "Baixar " + configPagina.saida.toUpperCase();
-      btnExportarPdf.disabled = !elCanvas.querySelector("svg");
+      btnExportarPdf.disabled = !elCanvas.querySelector(":scope > svg");
     }
   }
 
   // PNG ou JPG com a mesma página do PDF (formato, orientação, margem, cabeçalho e legenda).
   async function exportarImagem() {
-    if (!elCanvas.querySelector("svg")) { mostrarErro("Gere o diagrama antes de baixar a imagem."); return; }
+    if (!elCanvas.querySelector(":scope > svg")) { mostrarErro("Gere o diagrama antes de baixar a imagem."); return; }
     var jpg = configPagina.saida === "jpg", tipo = jpg ? "JPG" : "PNG";
     btnExportarPdf.disabled = true;
     btnExportarPdf.dataset.gerando = "1";
@@ -11318,7 +11320,7 @@
     } finally {
       delete btnExportarPdf.dataset.gerando;
       btnExportarPdf.textContent = "Baixar " + configPagina.saida.toUpperCase();
-      btnExportarPdf.disabled = !elCanvas.querySelector("svg");
+      btnExportarPdf.disabled = !elCanvas.querySelector(":scope > svg");
     }
   }
 

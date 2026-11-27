@@ -203,7 +203,7 @@
 
   // ---- Posição ----
   function caixaDosEquipamentos() {
-    var svg = elCanvas.querySelector("svg"), caixa = null;
+    var svg = elCanvas.querySelector(":scope > svg"), caixa = null;
     if (svg) svg.querySelectorAll("g.node").forEach(function (n) {
       try {
         var b = n.getBBox(), t = translateDoElemento(n);
@@ -223,7 +223,7 @@
   }
   // Caixa (em coordenadas do mapa) das regiões visíveis.
   function caixaDasRegioesVisiveis() {
-    var svg = elCanvas.querySelector("svg"), caixa = null;
+    var svg = elCanvas.querySelector(":scope > svg"), caixa = null;
     if (!svg) return null;
     svg.querySelectorAll("g.camada-mapa g.mapa-regioes > path").forEach(function (p) {
       try {
@@ -274,7 +274,7 @@
   function pontoNoMunicipio(nome, ordem) {
     var i = regiaoPorNome(nome);
     if (i < 0) return null;
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var path = svg && svg.querySelector('g.camada-mapa g.mapa-regioes > path[data-regiao="' + i + '"]');
     if (!path) return null;
     var p = pontoInterno(path);
@@ -455,7 +455,7 @@
   }
   // Tamanho do equipamento no desenho (o que está na tela agora).
   function tamanhoDoNo(eq) {
-    var svg = elCanvas.querySelector("svg"), no = svg && obterNodePorId(svg, eq.id);
+    var svg = elCanvas.querySelector(":scope > svg"), no = svg && obterNodePorId(svg, eq.id);
     try { var b = no && no.getBBox(); if (b && b.width) return { w: b.width, h: b.height }; } catch (e) {}
     return { w: 220, h: 200 };
   }
@@ -528,7 +528,7 @@
 
   // ---- Desenho ----
   function desenharMapa() {
-    var svg = elCanvas.querySelector("svg"), grafo = svg && svg.querySelector("g.graph");
+    var svg = elCanvas.querySelector(":scope > svg"), grafo = svg && svg.querySelector("g.graph");
     if (!grafo) return;
     var antigo = grafo.querySelector("g.camada-mapa");
     if (antigo) antigo.remove();
@@ -908,7 +908,7 @@
   function montarMapaDepoisDeCriar() {
     var inicio = Date.now();
     (function conferir() {
-      var svg = elCanvas.querySelector("svg");
+      var svg = elCanvas.querySelector(":scope > svg");
       var prontos = svg && estado.equipamentos.length && svg.querySelectorAll("g.node").length === estado.equipamentos.length;
       if (!prontos) { if (Date.now() - inicio < 15000) setTimeout(conferir, 150); return; }
       montarMapaAutomatico({ uf: "AUTO", minimoCidades: 2 }).catch(function () {});
@@ -929,7 +929,7 @@
   function esperarMapaDesenhado(depois) {
     var inicio = Date.now();
     (function conferir() {
-      var svg = elCanvas.querySelector("svg");
+      var svg = elCanvas.querySelector(":scope > svg");
       if (svg && svg.querySelector("g.camada-mapa g.mapa-regioes > path")) { depois(); return; }
       if (Date.now() - inicio < 8000) setTimeout(conferir, 80);
     })();

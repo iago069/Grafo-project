@@ -1,7 +1,7 @@
   // ==== 05-zoom-modais-e-editor.js: zoom, toque, barra lateral, modais e editor de equipamento/cabo (parte de assets/js/editor/app.js; npm run montar) ====
   // Duplo clique (ou Enter com o cabo focado) abre o editor do cabo.
   function ativarEdicaoDosCabos() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     svg.querySelectorAll("g.edge").forEach(function (aresta) {
       var conexao = conexaoDaAresta(aresta);
@@ -104,7 +104,7 @@
     new ResizeObserver(function () {
       var w = elCanvas.clientWidth, h = elCanvas.clientHeight;
       tamanhoAreaCanvas = { w: w, h: h };
-      if (tamanhoCanvasAnterior && elCanvas.querySelector("svg") && (w !== tamanhoCanvasAnterior.w || h !== tamanhoCanvasAnterior.h)) {
+      if (tamanhoCanvasAnterior && elCanvas.querySelector(":scope > svg") && (w !== tamanhoCanvasAnterior.w || h !== tamanhoCanvasAnterior.h)) {
         canvasView.x += (w - tamanhoCanvasAnterior.w) / 2;
         canvasView.y += (h - tamanhoCanvasAnterior.h) / 2;
         aplicarCanvasView();

@@ -23,7 +23,7 @@
 
   // Ponto do mouse nas coordenadas do desenho (as mesmas das posições dos equipamentos).
   function pontoNoDesenho(event) {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var grafo = svg && svg.querySelector("g.graph");
     if (!grafo) return null;
     var p = svg.createSVGPoint();
@@ -56,7 +56,7 @@
 
   // Troca só um desenho na tela (durante o arraste), mantendo a ordem.
   function redesenharUm(d) {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var antigo = svg && svg.querySelector('g.desenho[data-desenho="' + d.id + '"]');
     var grupo = antigo ? antigo.parentNode : svg && svg.querySelector("g.camada-desenhos");
     if (!grupo) { desenharDesenhos(); return; }
@@ -125,7 +125,7 @@
   }
 
   function desenharDesenhos() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var grafo = svg && svg.querySelector("g.graph");
     if (!grafo) return;
     var antigo = grafo.querySelector("g.camada-desenhos");
@@ -613,7 +613,7 @@
   // abaixo dos equipamentos (senão ficam longe e o zoom vai lá embaixo).
   function arrumarDepoisDeOrganizar() {
     estado.conexoes.forEach(function (c) { delete c.rota; delete c.etiqueta; });
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var grafo = svg && svg.querySelector("g.graph");
     var m = grafo && grafo.getScreenCTM();
     if (!m) return false;
@@ -650,7 +650,7 @@
 
   function selecionarCabo(indice) {
     caboSelecionado = indice;
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (svg) {
       svg.querySelectorAll("g.edge.cabo-selecionado").forEach(function (a) { a.classList.remove("cabo-selecionado"); });
       if (indice != null) { var a = svg.querySelector('g.edge[id="edge_' + indice + '"]'); if (a) a.classList.add("cabo-selecionado"); }
@@ -661,7 +661,7 @@
   }
 
   function desenharAlcasDaRota() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var grafo = svg && svg.querySelector("g.graph");
     if (!grafo) return;
     grafo.querySelectorAll("g.rota-alcas").forEach(function (g) { g.remove(); });
@@ -697,7 +697,7 @@
     if (k + 1 === P.length - 1) { var m2 = toco(P[k + 1], P[k]); P.splice(k + 1, 0, { x: m2.x, y: m2.y }, { x: m2.x, y: m2.y }); }
     if (k === 0) { var m1 = toco(P[0], P[1]); P.splice(1, 0, { x: m1.x, y: m1.y }, { x: m1.x, y: m1.y }); k += 2; }
     var moveu = false;
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     var aresta = svg && svg.querySelector('g.edge[id="edge_' + indice + '"]');
     var caminho = aresta && aresta.querySelector("path");
     var alcaArrastada = event.currentTarget;
@@ -724,7 +724,7 @@
 
   // Clique no cabo seleciona (alças da rota e barra com "Rota automática").
   function ativarSelecaoDosCabos() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     svg.querySelectorAll("g.edge").forEach(function (aresta) {
       var m = /^edge_(\d+)$/.exec(aresta.id || "");
@@ -878,7 +878,7 @@
   var ligacao = { no: null, timer: 0 };
 
   function caixaNoDesenho(elemento) {
-    var svg = elCanvas.querySelector("svg"), grafo = svg && svg.querySelector("g.graph");
+    var svg = elCanvas.querySelector(":scope > svg"), grafo = svg && svg.querySelector("g.graph");
     var m = grafo && grafo.getScreenCTM();
     if (!m) return null;
     var inv = m.inverse(), r = elemento.getBoundingClientRect(), pts = [[r.left, r.top], [r.right, r.bottom]].map(function (c) {
@@ -897,7 +897,7 @@
     if (ferramentaAtual !== "selecionar" || arrastandoEquipamento || document.body.classList.contains("arrastando-desenho")) return;
     if (ligacao.no === no) return;
     esconderBolinhas();
-    var svg = elCanvas.querySelector("svg"), grafo = svg && svg.querySelector("g.graph");
+    var svg = elCanvas.querySelector(":scope > svg"), grafo = svg && svg.querySelector("g.graph");
     var c = caixaNoDesenho(no);
     if (!grafo || !c) return;
     ligacao.no = no;
@@ -924,7 +924,7 @@
     event.preventDefault();
     clearTimeout(ligacao.timer);
     var origem = idEquipamentoDoNode(noOrigem);
-    var svg = elCanvas.querySelector("svg"), grafo = svg.querySelector("g.graph");
+    var svg = elCanvas.querySelector(":scope > svg"), grafo = svg.querySelector("g.graph");
     var linha = el("path", { "class": "ligar-linha", d: "" }, grafo);
     var alvo = null;
     function marcarAlvo(no) {
@@ -960,7 +960,7 @@
   }
 
   function ativarLigacaoPeloMouse() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     ligacao.no = null;
     svg.querySelectorAll("g.node").forEach(function (no) {
@@ -1011,7 +1011,7 @@
   }
 
   function desenharLinksDeDiagrama() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     var chip = document.getElementById("voltarDiagrama");
     if (chip && voltarPara && (voltarPara === projetoAtual || !projetos[voltarPara])) { chip.hidden = true; voltarPara = null; }
@@ -1056,7 +1056,7 @@
     try { return JSON.parse(localStorage.getItem(chaveCamadas()) || "{}") || {}; } catch (e) { return {}; }
   }
   function aplicarCamadas() {
-    var svg = elCanvas.querySelector("svg");
+    var svg = elCanvas.querySelector(":scope > svg");
     if (!svg) return;
     var ocultas = camadasOcultas();
     CAMADAS.forEach(function (c) {
@@ -1249,7 +1249,7 @@
   // (a LAG conta uma vez), com a cor do cabo, as pontas e o selo curto.
   var LEGENDA_MAX = 30;
   function desenharLegendaCabos() {
-    var svg = elCanvas.querySelector("svg"), grafo = svg && svg.querySelector("g.graph");
+    var svg = elCanvas.querySelector(":scope > svg"), grafo = svg && svg.querySelector("g.graph");
     if (!grafo) return;
     var antiga = grafo.querySelector("g.legenda-cabos");
     if (antiga) antiga.remove();

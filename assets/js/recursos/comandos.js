@@ -75,7 +75,7 @@
   function quandoDesenhado(id, fazer) {
     var limite = Date.now() + 4000;
     (function tentar() {
-      var svg = document.querySelector("#canvas svg");
+      var svg = document.querySelector("#canvas > svg");
       var ok = svg && Array.prototype.some.call(svg.querySelectorAll("g.node"), function (n) { return app.idDoNo(n) === id; });
       if (ok) { fazer(); return; }
       if (Date.now() < limite) setTimeout(tentar, 120);
