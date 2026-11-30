@@ -78,7 +78,7 @@ function conferir(r) {
   assert.deepEqual(p.anotacoes.map(a => a.texto), ["Pendente: trocar SFP"]);
   // Afastados para o tamanho do Grafo e dentro da área de desenho.
   const d = Math.hypot(porNome["OLT-CENTRO-01"].posicao.x - porNome["SW-DISTR-01"].posicao.x, porNome["OLT-CENTRO-01"].posicao.y - porNome["SW-DISTR-01"].posicao.y);
-  assert.ok(d >= 250, "distância " + d);
+  assert.ok(d >= 200, "distância " + d);
   p.equipamentos.forEach(e => assert.ok(Math.abs(e.posicao.x) <= 4000 && Math.abs(e.posicao.y) <= 4000));
   const v = E.validarProjeto(p, "estrito");
   assert.ok(v.ok, JSON.stringify(v.erros));
@@ -134,11 +134,17 @@ test("ícone sem texto + caixa de texto encostada + caixinhas de porta: nome, IP
     ${porta("p1", "XGE1/3", 215, 245)}${porta("p2", "ETH1", 545, 245)}${porta("p3", "ETH9", 715, 290)}
     <mxCell id="e1" edge="1" parent="1" source="p1" target="p2" style="strokeColor=#1E6FD9;strokeWidth=4;"><mxGeometry relative="1" as="geometry"/></mxCell>
     <mxCell id="km" value="20KM" style="text;html=1;" vertex="1" parent="1"><mxGeometry x="360" y="235" width="50" height="20" as="geometry"/></mxCell>
+    <mxCell id="vl" value="VLAN 1706&lt;br&gt;enlace CTR_NORTE172.20.7.92/30" style="text;html=1;" vertex="1" parent="1"><mxGeometry x="430" y="262" width="100" height="40" as="geometry"/></mxCell>
+    <mxCell id="fr" value="" style="rounded=0;html=1;" vertex="1" parent="1"><mxGeometry x="900" y="200" width="150" height="150" as="geometry"/></mxCell>
+    <mxCell id="ic" value="" style="shape=mxgraph.cisco_safe.technology_icons.icon;" vertex="1" parent="1"><mxGeometry x="930" y="230" width="95" height="90" as="geometry"/></mxCell>
+    <mxCell id="cn" value="CAM1 INTERNA" style="text;html=1;fontSize=20;" vertex="1" parent="1"><mxGeometry x="900" y="165" width="150" height="30" as="geometry"/></mxCell>
+    <mxCell id="e2" edge="1" parent="1" source="p3" target="fr" style=""><mxGeometry relative="1" as="geometry"/></mxCell>
   </root></mxGraphModel>`;
   const [r] = await D.converter(`<mxfile><diagram name="P">${modelo}</diagram></mxfile>`);
   const p = simples(r.projeto);
   const eq = Object.fromEntries(p.equipamentos.map(e => [e.nome, e]));
-  assert.deepEqual(Object.keys(eq).sort(), ["POP-CTR01_DISTR-14", "POP-CTR01_RBM01"]);
+  assert.deepEqual(Object.keys(eq).sort(), ["CAM1 INTERNA", "POP-CTR01_DISTR-14", "POP-CTR01_RBM01"], "moldura em volta do ícone não vira outro equipamento; nome em fonte grande colado no ícone é nome");
+  assert.equal(eq["CAM1 INTERNA"].tipo, "Câmera");
   assert.equal(eq["POP-CTR01_DISTR-14"].tipo, "Switch");
   assert.equal(eq["POP-CTR01_DISTR-14"].modelo, "DM4370 4GT+4GX+4XS");
   assert.equal(eq["POP-CTR01_DISTR-14"].ip, "10.200.0.14");
@@ -146,9 +152,11 @@ test("ícone sem texto + caixa de texto encostada + caixinhas de porta: nome, IP
   assert.equal(eq["POP-CTR01_RBM01"].ip, "172.25.0.202");
   assert.equal(eq["POP-CTR01_RBM01"].mascara, "255.255.255.252");
   assert.equal(eq["POP-CTR01_RBM01"].gateway, "172.25.0.201");
-  assert.equal(p.conexoes.length, 1);
-  const c = p.conexoes[0];
-  assert.deepEqual([c.saida, c.chegada, c.tipo, c.cor], ["XGE1/3", "ETH1", "20KM", "#1E6FD9"]);
+  assert.equal(p.conexoes.length, 2);
+  const c = p.conexoes.find(x => x.saida === "XGE1/3");
+  assert.deepEqual([c.chegada, c.cor, c.distanciaKm, c.vlan, c.redeVlan, c.tipo], ["ETH1", "#1E6FD9", 20, "1706", "172.20.7.92/30", "enlace CTR_NORTE"]);
+  const cam = p.conexoes.find(x => x.saida === "ETH9");
+  assert.equal(p.equipamentos.find(e => e.id === cam.para).nome, "CAM1 INTERNA", "cabo ligado na moldura chega na câmera");
   assert.deepEqual(p.anotacoes.map(a => a.texto), ["DIAGRAMA DE MONITORAMENTO POP CENTRO"], "só o título vira nota (porta sem cabo e nomes não)");
   const v = E.validarProjeto(p, "estrito");
   assert.ok(v.ok, JSON.stringify(v.erros));

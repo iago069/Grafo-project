@@ -502,3 +502,24 @@ test("fluidez: JSON fechado não fica no layout; arrastar não duplica o selo do
   assert.deepEqual(pagina.erros, []);
   await pagina.context().close();
 });
+
+test("versão nova publicada: ao voltar para a aba aparece o aviso com Atualizar", async () => {
+  const pagina = await abrirPagina(navegador, site);
+  await esperarDiagrama(pagina);
+  let versao = "v1";
+  await pagina.route("**/assets/js/editor/app.min.js", rota => rota.request().method() === "HEAD"
+    ? rota.fulfill({ status: 200, headers: { etag: versao }, body: "" }) : rota.continue());
+  const voltarParaAba = async minutos => {
+    await pagina.evaluate(m => { const real = Date.now.bind(Date); const base = real(); Date.now = () => real() - base + base + m * 60000; window.dispatchEvent(new Event("focus")); }, minutos);
+    await pagina.waitForTimeout(400);
+  };
+  await voltarParaAba(6);   // guarda a versão atual
+  await voltarParaAba(12);  // mesma versão: nada
+  assert.doesNotMatch(await pagina.textContent("#toasts"), /versão nova/);
+  versao = "v2";
+  await voltarParaAba(18);
+  await pagina.waitForFunction(() => /Saiu uma versão nova do Grafo/.test(document.getElementById("toasts").textContent));
+  assert.equal(await pagina.textContent("#toasts .toast-acao"), "Atualizar");
+  assert.deepEqual(pagina.erros, []);
+  await pagina.context().close();
+});

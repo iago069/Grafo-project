@@ -89,7 +89,7 @@
       var estilo = "edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;html=1;endArrow=none;startArrow=none;strokeColor=" + cor + ";strokeWidth=" + largura + ";fontSize=10;labelBackgroundColor=default;";
       if (c.estilo === "dashed") estilo += "dashed=1;";
       if (c.estilo === "dotted") estilo += "dashed=1;dashPattern=1 3;";
-      var meio = [c.tipo, c.potencia, c.vlan ? "VLAN " + c.vlan : "", c.distanciaKm != null && c.distanciaKm !== "" ? String(c.distanciaKm).replace(".", ",") + " km" : ""]
+      var meio = [c.tipo, c.potencia, c.vlan ? "VLAN " + c.vlan : "", c.redeVlan ? "rede " + c.redeVlan : "", c.distanciaKm != null && c.distanciaKm !== "" ? String(c.distanciaKm).replace(".", ",") + " km" : ""]
         .filter(Boolean).join(" · ");
       var id = "cabo-" + (i + 1);
       cels.push('<mxCell id="' + id + '" value="' + escaparXml(escaparHtmlDrawio(meio)) + '" style="' + escaparXml(estilo) + '" edge="1" parent="1" source="' + idDe[c.de] + '" target="' + idDe[c.para] + '">' +

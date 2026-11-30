@@ -221,13 +221,49 @@
       botao.addEventListener("click", function () { btnDesfazer.click(); toast.remove(); });
       toast.appendChild(botao);
     }
+    // Ação qualquer no aviso (ex.: "Atualizar"). Com fixo, fica até a pessoa clicar.
+    if (opcoes && opcoes.acao) {
+      toast.classList.add("com-acao");
+      var botaoAcao = document.createElement("button");
+      botaoAcao.type = "button"; botaoAcao.className = "toast-acao"; botaoAcao.textContent = opcoes.acao.texto;
+      botaoAcao.addEventListener("click", function () { toast.remove(); opcoes.acao.fazer(); });
+      toast.appendChild(botaoAcao);
+    }
     elToasts.appendChild(toast);
     while (elToasts.children.length > 3) elToasts.removeChild(elToasts.firstChild);
+    if (opcoes && opcoes.fixo) return;
     setTimeout(function () {
       toast.classList.add("saindo");
       setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 200);
-    }, opcoes && opcoes.desfazer ? 6000 : 2800);
+    }, opcoes && (opcoes.desfazer || opcoes.acao) ? 6000 : 2800);
   }
+
+  // ---- Versão nova publicada ------------------------------------------------------
+  // A aba aberta continua com o código de quando foi carregada: uma correção
+  // publicada depois (ex.: no importar do draw.io) só vale ao recarregar. Ao voltar
+  // para a aba (no máximo a cada 5 min), compara a versão do editor no servidor com
+  // a carregada e, se mudou, oferece atualizar (os projetos já ficam salvos).
+  var versaoCarregada = null, ultimaChecagemVersao = 0, avisouVersaoNova = false;
+  function versaoNoServidor() {
+    if (location.protocol === "file:" || !window.fetch) return Promise.resolve("");
+    return fetch("./assets/js/editor/app.min.js", { method: "HEAD", cache: "no-store" }).then(function (r) {
+      return r.ok ? (r.headers.get("etag") || r.headers.get("last-modified") || "") : "";
+    }).catch(function () { return ""; });
+  }
+  function checarVersaoNova() {
+    if (avisouVersaoNova || document.hidden || Date.now() - ultimaChecagemVersao < 5 * 60 * 1000) return;
+    ultimaChecagemVersao = Date.now();
+    versaoNoServidor().then(function (v) {
+      if (!v || !versaoCarregada) { versaoCarregada = versaoCarregada || v; return; }
+      if (v === versaoCarregada || avisouVersaoNova) return;
+      avisouVersaoNova = true;
+      if (typeof salvarLocal === "function") { try { salvarLocal(); } catch (e) {} }
+      avisar("Saiu uma versão nova do Grafo.", { acao: { texto: "Atualizar", fazer: function () { location.reload(); } }, fixo: true });
+    });
+  }
+  versaoNoServidor().then(function (v) { versaoCarregada = v; ultimaChecagemVersao = Date.now(); });
+  window.addEventListener("focus", checarVersaoNova);
+  document.addEventListener("visibilitychange", checarVersaoNova);
 
   // msg: texto principal. itens (opcional): [{ onde, mensagem }] da validação,
   // listados um por linha para a pessoa achar o problema no arquivo.

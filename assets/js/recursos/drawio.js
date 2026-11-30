@@ -187,7 +187,18 @@
     { tipo: "Firewall", icone: "", re: /firewall|fortigate|pfsense|palo ?alto/ },
     { tipo: "Servidor", icone: "SERVIDOR.svg", re: /servidor|server|cache|\bcdn\b|netflix|google ?ggc|akamai|\bdns\b|radius|\bvm\b|hypervisor|proxmox|vmware|storage|\bnas\b/ },
     { tipo: "Nobreak", icone: "NOBREAK.png", re: /nobreak|\bups\b/ },
-    { tipo: "Câmera", icone: "CAMERA.png", re: /c[aâ]mera|\bcftv\b|\bnvr\b/ },
+    { tipo: "Retificador", icone: "RETIFICADOR.png", re: /retificador|\brps\d*\b|\bxps\b|\bfonte dc\b/ },
+    { tipo: "Volt POP Protect", icone: "VOLT.png", re: /\bvolt\b|pop ?protect/ },
+    { tipo: "Bateria", icone: "BATERIA.png", re: /bateria|battery/ },
+    { tipo: "Ar condicionado", icone: "AR.png", re: /ar[- ]condicionado|\bhvac\b|climatiz/ },
+    { tipo: "NVR", icone: "NVR.png", re: /\bnvr\b|\bdvr\b/ },
+    { tipo: "Câmera", icone: "CAMERA.png", re: /c[aâ]mera|\bcam\s?\d*\b|\bcftv\b|\bipc\b/ },
+    { tipo: "Controle de acesso", icone: "CONTROLE-ACESSO.png", re: /controle de acesso|\bcontrolid\b|biometria/ },
+    { tipo: "Switch POE", icone: "SWITCH-POE.png", re: /switch ?poe|\bsw ?poe\b/ },
+    { tipo: "POE", icone: "POE.png", re: /\bpoe\b|injetor/ },
+    { tipo: "Conversor de fibra", icone: "CONVERSOR-FIBRA.png", re: /conversor de fibra/ },
+    { tipo: "Splitter", icone: "DEMUX.png", re: /splitter/ },
+    { tipo: "CTO", icone: "CX.png", re: /\bcto\b|\bcx\b|caixa de atendimento/ },
     { tipo: "Access Point", icone: "UNIFI.png", re: /access ?point|\bap\b|unifi|wi-?fi/ },
     { tipo: "Conversor de mídia", icone: "CONVERSOR-MIDIA.png", re: /conversor|media ?converter/ },
     { tipo: "DIO", icone: "DIO.png", re: /\bdio\b/ },
@@ -250,6 +261,17 @@
       var pequeno = Math.min(c.geo.w, c.geo.h) <= 34 && Math.max(c.geo.w, c.geo.h) <= 90;
       return pequeno && (c.geo.w * c.geo.h <= 0.3 * p.geo.w * p.geo.h) && (!texto(c.valor) || pareceporta(texto(c.valor)) || ligados[c.id]);
     }
+    function ehIcone(c) { return !!(c.estilo.image || (c.estilo.shape && /mxgraph\./.test(c.estilo.shape))); }
+    // Moldura em volta de um ícone: o ícone de dentro ocupa boa parte dela (um chassi
+    // com iconezinhos de porta dentro não conta).
+    function contemIcone(c) {
+      var b = caixa(c), area = c.geo.w * c.geo.h;
+      return vertices.some(function (o) {
+        if (o === c || !ehIcone(o) || o.geo.w * o.geo.h < 0.2 * area) return false;
+        var p = centro(o);
+        return p.x > b.x1 && p.x < b.x2 && p.y > b.y1 && p.y < b.y2;
+      });
+    }
     var tipoCel = {};
     function classificar(c) {
       if (tipoCel[c.id]) return tipoCel[c.id];
@@ -264,6 +286,8 @@
       else if (pareceporta(nomeTxt) && !e.image && !(e.shape && /mxgraph\./.test(e.shape)) && Math.min(c.geo.w, c.geo.h) <= 32 && Math.max(c.geo.w, c.geo.h) <= 100) r = "texto";
       else if (!nomeTxt && !ligados[c.id] && !e.image && !(e.shape && /mxgraph\./.test(e.shape))) r = "nada";
       else if (!ligados[c.id] && !e.image && !(e.shape && /mxgraph\./.test(e.shape)) && (linhas(c.valor).length > 3 || nomeTxt.length > 60)) r = "texto";
+      // Moldura sem texto em volta de um ícone (o cabo às vezes liga nela): é o ícone.
+      else if (!nomeTxt && !e.image && !(e.shape && /mxgraph\./.test(e.shape)) && contemIcone(c)) r = "nada";
       else r = "equipamento";
       return (tipoCel[c.id] = r);
     }
@@ -325,16 +349,21 @@
       });
       return melhor;
     }
-    // Título do desenho (fonte grande ou texto comprido) continua nota.
+    // Título do desenho (fonte enorme ou texto comprido) continua nota. Nome em fonte
+    // grande encostado no ícone ("VOLT", "OLT HUAWEI...") é nome: a distância decide.
     function ehTitulo(c) {
       var fonte = Math.max(numero(c.estilo.fontSize, 12), numero((/font-size:\s*(\d+)/i.exec(c.valor || "") || [])[1], 0));
-      return fonte >= 18 || texto(c.valor).length > 150;
+      return fonte >= 28 || texto(c.valor).length > 150;
     }
     // Cada ícone recebe no máximo uma caixa com nome (as só de IP/máscara/gateway podem
     // ser várias): com dois ícones colados, o nome vai para o mais perto ainda livre.
-    // "100G", "20KM": rótulo de enlace solto perto da linha, não nome de equipamento.
+    // Rótulo de enlace solto perto da linha ("100G", "20KM", "VLAN 1706 / enlace
+    // 172.20.7.92/30 / area 0.0.0.46", ".94"): é do cabo, não nome de equipamento.
     var RE_MEDIDA = /^\d+(?:[.,]\d+)?\s*(?:[gmt](?:bps|b|bit\/s)?|km)$/i;
-    function ehMedida(c) { return RE_MEDIDA.test(texto(c.valor)); }
+    function ehMedida(c) {
+      var t = texto(c.valor);
+      return RE_MEDIDA.test(t) || /^vlans?\b/i.test(t) || /^\.\d{1,3}$/.test(t) || /^(enlace|[aá]rea)\b/i.test(t);
+    }
     var fichasDe = {}, textoUsado = {}, temNome = {}, pares = [];
     function soDados(c) {
       return linhas(c.valor).every(function (l) {
@@ -479,6 +508,10 @@
       if (mc) { potencia = mc[1].replace(",", ".") + mc[2].toUpperCase(); descricao = descricao.replace(mc[0], ""); }
       var mv = /\bvlan\s*[:#-]?\s*(\d{1,4})\b/i.exec(descricao);
       if (mv) { vlan = mv[1]; descricao = descricao.replace(mv[0], ""); }
+      var redeVlan = "", mrv = /\brede\s*:?\s*(\d{1,3}(?:\.\d{1,3}){3}(?:\/\d{1,2})?)/i.exec(descricao);
+      if (mrv) { redeVlan = mrv[1]; descricao = descricao.replace(mrv[0], ""); }
+      var distanciaKm = null, mk = /\b(\d+(?:[.,]\d+)?)\s*km\b/i.exec(descricao);
+      if (mk && parseFloat(mk[1].replace(",", ".")) <= 200) { distanciaKm = parseFloat(mk[1].replace(",", ".")); descricao = descricao.replace(mk[0], ""); }
       descricao = descricao.replace(/\s*·\s*(·\s*)*/g, " · ").replace(/^[\s·\-–|,]+|[\s·\-–|,]+$/g, "").trim();
       var e = a.estilo;
       var largura = numero(e.strokeWidth, 1);
@@ -488,14 +521,25 @@
       var cor = corHex(e.strokeColor);
       if (cor && cor !== "#000000") c.cor = cor;
       if (vlan) c.vlan = vlan;
+      if (redeVlan) c.redeVlan = redeVlan;
+      if (distanciaKm != null) c.distanciaKm = distanciaKm;
       // Trajeto da linha (pontas e curvas) para achar os rótulos soltos perto dela.
       var curvas = (a.geo && a.geo.pontos || []).map(function (p) { return pontoAbs(a, p); });
-      c._trilha = [pS || po].concat(curvas, [pT || pd]);
+      var ini = pS || po, fim = pT || pd;
+      c._trilhas = [[ini].concat(curvas, [fim])];
+      // Linha ortogonal sem dobras guardadas: o draw.io desenha em "L" (ou "Z").
+      if (!curvas.length) {
+        var mx = (ini.x + fim.x) / 2, my = (ini.y + fim.y) / 2;
+        c._trilhas.push([ini, { x: fim.x, y: ini.y }, fim], [ini, { x: ini.x, y: fim.y }, fim],
+          [ini, { x: mx, y: ini.y }, { x: mx, y: fim.y }, fim], [ini, { x: ini.x, y: my }, { x: fim.x, y: my }, fim]);
+      }
       conexoes.push(c);
     });
     if (semPonta) avisos.push(semPonta + (semPonta === 1 ? " linha sem equipamento numa das pontas ficou de fora" : " linhas sem equipamento numa das pontas ficaram de fora"));
 
-    // "100G" / "20KM" solto perto de um cabo: capacidade ou distância dele.
+    // Rótulo de enlace solto perto de um cabo vai para os campos dele: capacidade,
+    // distância (km), VLAN e rede da VLAN; o resto (área OSPF...) completa o tipo.
+    // O final do IP de cada ponta (".94") só enfeita o desenho: sai sem virar nota.
     function distSegmento(p, a, b) {
       var dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy;
       var t = l ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)) : 0;
@@ -503,21 +547,41 @@
     }
     vertices.forEach(function (c) {
       if (tipoCel[c.id] !== "texto" || !ehMedida(c)) return;
-      var p = centro(c), melhor = null, dMin = 60;
+      var p = centro(c), melhor = null, dMin = Math.max(80, Math.hypot(c.geo.w, c.geo.h) / 2 + 20);
       conexoes.forEach(function (cx) {
-        for (var i = 1; i < cx._trilha.length; i++) {
-          var d = distSegmento(p, cx._trilha[i - 1], cx._trilha[i]);
-          if (d < dMin) { dMin = d; melhor = cx; }
-        }
+        cx._trilhas.forEach(function (trilha) {
+          for (var i = 1; i < trilha.length; i++) {
+            var d = distSegmento(p, trilha[i - 1], trilha[i]);
+            if (d < dMin) { dMin = d; melhor = cx; }
+          }
+        });
       });
       if (!melhor) return;
-      var t = texto(c.valor).replace(/\s+/g, "").toUpperCase();
-      if (/KM$/.test(t)) melhor.tipo = (melhor.tipo ? melhor.tipo + " · " : "") + t;
-      else if (!melhor.potencia) melhor.potencia = t.replace(/(BPS|B|BIT\/S)$/, "").replace(",", ".");
-      else if (melhor.potencia !== t) return;
+      var bruto = texto(c.valor), t = bruto.replace(/\s+/g, "").toUpperCase();
+      if (/^\.\d{1,3}$/.test(bruto)) { textoUsado[c.id] = true; return; }
+      if (RE_MEDIDA.test(bruto)) {
+        if (/KM$/.test(t)) {
+          var km = parseFloat(t.replace(",", "."));
+          if (melhor.distanciaKm == null && km >= 0 && km <= 200) melhor.distanciaKm = km;
+        } else if (!melhor.potencia) melhor.potencia = t.replace(/(BPS|B|BIT\/S)$/, "").replace(",", ".");
+        textoUsado[c.id] = true;
+        return;
+      }
+      var resto = [], ls = linhas(c.valor);
+      if (ls.length > 1 && /^vlans?$/i.test(ls[0])) ls = [ls[0] + " " + ls[1]].concat(ls.slice(2)); // "VLAN" / "212,980"
+      ls.forEach(function (l) {
+        var mv = /^vlans?\s*[:#-]?\s*([\d][\d,\s\/-]*)$/i.exec(l);
+        // Mesmo rótulo repetido ao longo do cabo: já está nele.
+        if (mv && (!melhor.vlan || melhor.vlan === mv[1].replace(/\s+/g, ""))) { melhor.vlan = mv[1].replace(/\s+/g, "").slice(0, 30); return; }
+        // IP grudado no texto ("enlace TPR_STJ172.20.7.92/30"): sem exigir separação.
+        var mr = /(\d{1,3}(?:\.\d{1,3}){3})(\/\d{1,2})?/.exec(l);
+        if (mr && !melhor.redeVlan) { melhor.redeVlan = mr[1] + (mr[2] || ""); l = l.replace(mr[0], "").trim(); }
+        if (l) resto.push(l);
+      });
+      if (resto.length && !melhor.tipo) melhor.tipo = resto.join(" · ").slice(0, 40);
       textoUsado[c.id] = true;
     });
-    conexoes.forEach(function (cx) { delete cx._trilha; });
+    conexoes.forEach(function (cx) { delete cx._trilhas; });
 
     // Notas: textos soltos que não viraram nome, dado nem porta de equipamento. Nome
     // de porta encostado num equipamento sem cabo é só a etiqueta da porta: fica fora.
@@ -527,7 +591,8 @@
       .map(function (c) { return { cel: c, texto: linhas(c.valor).join("\n").slice(0, 500) }; });
 
     // Escala: o draw.io desenha ícones pequenos; o Grafo, cartões maiores. Afasta os
-    // equipamentos até a distância típica entre vizinhos dar uns 250 px.
+    // equipamentos (ou aproxima, se o desenho for espaçado demais) até a distância típica
+    // entre vizinhos dar uns 230 px: o diagrama abre num zoom em que os nomes dão para ler.
     var escala = 1;
     if (equipamentos.length > 1) {
       var dists = equipamentos.map(function (a) {
@@ -535,7 +600,7 @@
       }).sort(function (x, y) { return x - y; });
       // Pelos mais próximos (um quarto dos vizinhos): são eles que encostariam.
       var perto = dists[Math.floor(dists.length / 4)];
-      if (perto > 0 && isFinite(perto)) escala = Math.max(1, Math.min(6, 250 / perto));
+      if (perto > 0 && isFinite(perto)) escala = Math.max(0.45, Math.min(6, 230 / perto));
     }
     // Centraliza no zero e garante que tudo caiba na área de desenho do Grafo (±4000).
     var xs = equipamentos.map(function (e) { return e._centro.x; }), ys = equipamentos.map(function (e) { return e._centro.y; });

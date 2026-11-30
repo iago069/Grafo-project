@@ -81,7 +81,7 @@ test("Exportar → draw.io (.drawio): arquivo abre no draw.io com ícones, nomes
       { id: "rb", nome: "RB-BORDA", tipo: "Roteador", icone: "./assets/images/equipamentos/MIKROTIK.png" }
     ],
     conexoes: [
-      { de: "rb", para: "sw", saida: "sfp-sfpplus1", chegada: "XE1/1/1", tipo: "Fibra", potencia: "10G", vlan: "100", cor: "#D32F2F", estilo: "dashed", grossura: 6 },
+      { de: "rb", para: "sw", saida: "sfp-sfpplus1", chegada: "XE1/1/1", tipo: "Fibra", potencia: "10G", vlan: "100", redeVlan: "172.20.7.92/30", distanciaKm: 12.5, cor: "#D32F2F", estilo: "dashed", grossura: 6 },
       { de: "sw", para: "olt", saida: "GE1/1", chegada: "XGE0/0", tipo: "", potencia: "1G" }
     ],
     anotacoes: [{ id: "n1", texto: "Link em obra", x: 0, y: 300, cor: "#FFF3B0" }]
@@ -105,7 +105,7 @@ test("Exportar → draw.io (.drawio): arquivo abre no draw.io com ícones, nomes
     ["OLT", "10.0.0.2", "/30", "10.0.0.1", "Parks 40016", "POP Centro"]);
   assert.equal(eq["RB-BORDA"].tipo, "Roteador");
   const c = volta.projeto.conexoes.find(c => c.saida === "sfp-sfpplus1");
-  assert.deepEqual([c.chegada, c.tipo, c.potencia, c.vlan, c.cor, c.estilo], ["XE1/1/1", "Fibra", "10G", "100", "#D32F2F", "dashed"]);
+  assert.deepEqual([c.chegada, c.tipo, c.potencia, c.vlan, c.redeVlan, c.distanciaKm, c.cor, c.estilo], ["XE1/1/1", "Fibra", "10G", "100", "172.20.7.92/30", 12.5, "#D32F2F", "dashed"]);
   assert.equal(volta.projeto.conexoes.length, 2);
   assert.deepEqual(volta.projeto.anotacoes.map(a => a.texto), ["Link em obra"]);
   assert.deepEqual(pagina.erros, []);
