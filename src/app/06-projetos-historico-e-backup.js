@@ -599,41 +599,109 @@
     });
   }
 
+  var avisosPendentes = [];
+  function mostrarAvisosPendentes() {
+    var lista = avisosPendentes; avisosPendentes = [];
+    var comAjuste = lista.filter(function (a) { return a[1].ajustes && a[1].ajustes.length; });
+    if (comAjuste.length) mostrarAvisosDaImportacao(comAjuste[0][0], comAjuste[0][1]);
+  }
+  // Valida e cria um projeto novo (nome sem repetir). Retorna o nome, ou null se falhou.
+  function criarProjetoImportado(bruto, nomeSugerido, rotulo, eBackup) {
+    if (bruto && Array.isArray(bruto.equipamentos)) bruto.equipamentos.forEach(migrarImagensAntigas);
+    var resultado = Esquema.validarProjeto(bruto, "estrito");
+    if (!resultado.ok) { mostrarErrosDeValidacao(rotulo, resultado); return null; }
+    if (Object.keys(projetos).length >= LIMITES.projetos) {
+      mostrarErro("Não foi possível importar: o limite é de " + LIMITES.projetos + " projetos. Exclua algum antes.");
+      return null;
+    }
+    var nomeValido = Esquema.validarNomeProjeto(String(nomeSugerido || "").slice(0, LIMITES.nomeProjeto));
+    var base = nomeValido.ok ? nomeValido.dados : "Projeto importado";
+    var nome = base;
+    for (var i = 2; projetos[nome]; i++) nome = base.slice(0, LIMITES.nomeProjeto - 5) + " (" + i + ")";
+    salvarLocal();
+    // Sem ícone no arquivo: usa a foto do tipo (Switch, OLT, Servidor…), como no CSV.
+    resultado.dados.equipamentos.forEach(function (eq) { if (!eq.icone && !eq.imagem) eq.icone = iconePorTipo(eq.tipo || eq.nome); });
+    projetos[nome] = resultado.dados;
+    // Veio de um arquivo do Grafo: esse arquivo já é um backup do projeto.
+    if (eBackup) registrarBackup(nome);
+    avisosPendentes.push([rotulo, resultado]); // mostrados depois de abrir (abrir limpa a caixa de avisos)
+    return nome;
+  }
+
+  function importarJson(texto, arquivo) {
+    var bruto;
+    try { bruto = JSON.parse(texto); }
+    catch (e) { mostrarErro('Não foi possível importar "' + arquivo.name + '": o arquivo não é um JSON válido.', [{ onde: "JSON", mensagem: e.message }]); return; }
+    if (bruto && bruto.formato === FORMATO_BACKUP) { importarBackupCompleto(bruto, arquivo.name); return; }
+    var nome = criarProjetoImportado(bruto, bruto && bruto.projeto != null ? bruto.projeto : arquivo.name.replace(/\.json$/i, ""), '"' + arquivo.name + '"', true);
+    if (!nome) return;
+    abrirProjeto(nome);
+    salvarLocal();
+    mostrarAvisosPendentes();
+    avisar("Projeto \"" + nome + "\" importado.");
+  }
+
+  // draw.io (recursos/drawio.js): cada página com conteúdo vira um projeto no padrão do Grafo.
+  function importarDrawio(bytes, arquivo) {
+    if (!window.GrafoDrawio) { mostrarErro("O leitor de arquivos do draw.io ainda está carregando. Tente de novo em instantes."); return; }
+    var base = arquivo.name.replace(/(\.drawio)?\.(drawio|xml|svg|png)$/i, "");
+    window.GrafoDrawio.converter(bytes).then(function (paginasLidas) {
+      if (!paginasLidas.length) { mostrarErro('Não achei equipamentos em "' + arquivo.name + '".'); return; }
+      var criados = [], resumoTotal = { equipamentos: 0, cabos: 0, notas: 0 }, avisos = [];
+      paginasLidas.forEach(function (p) {
+        var sugerido = paginasLidas.length > 1 ? base + " - " + p.pagina : base;
+        var nome = criarProjetoImportado(p.projeto, sugerido, '"' + arquivo.name + '"' + (paginasLidas.length > 1 ? " (página " + p.pagina + ")" : ""), false);
+        if (!nome) return;
+        criados.push(nome);
+        resumoTotal.equipamentos += p.resumo.equipamentos; resumoTotal.cabos += p.resumo.cabos; resumoTotal.notas += p.resumo.notas;
+        p.avisos.forEach(function (a) { avisos.push((paginasLidas.length > 1 ? p.pagina + ": " : "") + a); });
+      });
+      if (!criados.length) return;
+      abrirProjeto(criados[0]);
+      salvarLocal();
+      mostrarAvisosPendentes();
+      var resumo = resumoTotal.equipamentos + " equipamentos, " + resumoTotal.cabos + " cabos" + (resumoTotal.notas ? " e " + resumoTotal.notas + " notas" : "");
+      avisar((criados.length > 1 ? criados.length + " páginas do draw.io importadas (" : "Diagrama do draw.io importado como \"" + criados[0] + "\" (") + resumo + ").");
+      if (avisos.length) mostrarErro('Importado "' + arquivo.name + '" do draw.io, com observações:', avisos.map(function (a) { return { onde: "draw.io", mensagem: a }; }), { aviso: true });
+    }).catch(function (e) {
+      mostrarErro('Não foi possível importar "' + arquivo.name + '": ' + (e && e.message ? e.message : "arquivo do draw.io inválido") + ".");
+    });
+  }
+
+  function importarArquivoDeProjeto(arquivo) {
+    var leitor = new FileReader();
+    leitor.onload = function () {
+      var bytes = new Uint8Array(leitor.result);
+      var ehPng = bytes[0] === 0x89 && bytes[1] === 0x50;
+      var texto = ehPng ? "" : new TextDecoder("utf-8").decode(bytes).replace(/^﻿/, "");
+      // .json do Grafo, ou draw.io (.drawio, .xml, .drawio.svg, .drawio.png).
+      if (!ehPng && (/\.json$/i.test(arquivo.name) || /^\s*[\[{]/.test(texto))) { importarJson(texto, arquivo); return; }
+      if (ehPng || /^\s*</.test(texto)) { importarDrawio(ehPng ? bytes : texto, arquivo); return; }
+      mostrarErro('Não foi possível importar "' + arquivo.name + '": use um projeto do Grafo (.json) ou um diagrama do draw.io (.drawio).');
+    };
+    leitor.readAsArrayBuffer(arquivo);
+  }
+
   document.getElementById("arquivoProjeto").addEventListener("change", function (event) {
     var arquivo = event.target.files && event.target.files[0];
     event.target.value = "";
+    if (arquivo) importarArquivoDeProjeto(arquivo);
+  });
+
+  // Soltar um .drawio ou .json do Grafo em cima do diagrama também importa.
+  elCanvas.addEventListener("dragover", function (event) {
+    if (Array.prototype.indexOf.call(event.dataTransfer.types || [], "Files") < 0) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    elCanvas.classList.add("recebendo-equip");
+  });
+  elCanvas.addEventListener("dragleave", function () { elCanvas.classList.remove("recebendo-equip"); });
+  elCanvas.addEventListener("drop", function (event) {
+    var arquivo = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
     if (!arquivo) return;
-    var leitor = new FileReader();
-    leitor.onload = function () {
-      var bruto;
-      try { bruto = JSON.parse(leitor.result); }
-      catch (e) { mostrarErro('Não foi possível importar "' + arquivo.name + '": o arquivo não é um JSON válido.', [{ onde: "JSON", mensagem: e.message }]); return; }
-      if (bruto && bruto.formato === FORMATO_BACKUP) { importarBackupCompleto(bruto, arquivo.name); return; }
-      if (bruto && Array.isArray(bruto.equipamentos)) bruto.equipamentos.forEach(migrarImagensAntigas);
-      var resultado = Esquema.validarProjeto(bruto, "estrito");
-      if (!resultado.ok) { mostrarErrosDeValidacao('"' + arquivo.name + '"', resultado); return; }
-      if (Object.keys(projetos).length >= LIMITES.projetos) {
-        mostrarErro("Não foi possível importar: o limite é de " + LIMITES.projetos + " projetos. Exclua algum antes.");
-        return;
-      }
-
-      var nomeArquivo = bruto.projeto != null ? bruto.projeto : arquivo.name.replace(/\.json$/i, "");
-      var nomeValido = Esquema.validarNomeProjeto(nomeArquivo);
-      var base = nomeValido.ok ? nomeValido.dados : "Projeto importado";
-      var nome = base;
-      for (var i = 2; projetos[nome]; i++) nome = base.slice(0, LIMITES.nomeProjeto - 5) + " (" + i + ")";
-
-      salvarLocal();
-      // Sem ícone no arquivo: usa a foto do tipo (Switch, OLT, Servidor…), como no CSV.
-      resultado.dados.equipamentos.forEach(function (eq) { if (!eq.icone && !eq.imagem) eq.icone = iconePorTipo(eq.tipo || eq.nome); });
-      projetos[nome] = resultado.dados;
-      abrirProjeto(nome);
-      salvarLocal();
-      // Veio de um arquivo: esse arquivo já é um backup do projeto.
-      registrarBackup(nome);
-      mostrarAvisosDaImportacao('"' + arquivo.name + '"', resultado);
-      avisar("Projeto \"" + nome + "\" importado.");
-    };
-    leitor.readAsText(arquivo, "UTF-8");
+    event.preventDefault();
+    elCanvas.classList.remove("recebendo-equip");
+    if (/\.(json|drawio|xml|svg|png)$/i.test(arquivo.name)) importarArquivoDeProjeto(arquivo);
+    else mostrarErro('"' + arquivo.name + '" não é um projeto do Grafo (.json) nem um diagrama do draw.io (.drawio).');
   });
 

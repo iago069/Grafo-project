@@ -166,6 +166,18 @@ Os racks ficam no próprio projeto (`racks` e `cabosRack` no JSON): salvam no na
 
 ## Importar e exportar
 
+### Diagrama do draw.io (.drawio)
+
+**Projeto → Importar projeto (.json ou .drawio)**, ou solte o arquivo em cima do diagrama. Aceita `.drawio` (com ou sem compressão), `.xml` e as exportações `.drawio.svg` e `.drawio.png` (com "Incluir uma cópia do meu diagrama"). Cada página com conteúdo vira um projeto novo, desenhado no padrão do Grafo:
+
+- **Equipamentos**: formas ligadas por cabos ou com ícone. O texto dá o nome, o IP (`10.0.0.1` ou `IP: 10.0.0.1/24`) e o modelo (`Modelo: S5720`); o tipo (OLT, ONU, Switch, Roteador, Servidor, Rádio, DWDM, Operadora, Firewall…) vem do texto e da forma/ícone do draw.io. Propriedades da forma (Editar dados: `ip`, `tipo`, `modelo`, `grupo`) também valem.
+- **Grupos**: contêiner, grupo ou *swimlane* com nome, ou um retângulo com nome desenhado por trás dos equipamentos (área do POP/rack).
+- **Portas**: quadradinho dentro do equipamento onde o cabo chega; texto na ponta do cabo; ou texto solto com cara de porta (`ge0/1`, `XE1/1/1`) perto da ponta.
+- **Cabos**: o texto do meio vira o tipo do enlace, com capacidade (`10G`) e VLAN (`VLAN 100`) reconhecidas; cor, tracejado e espessura vêm junto.
+- **Notas**: textos soltos viram anotações. Formas decorativas sem texto ficam de fora.
+
+As posições são as do draw.io, afastadas para caber o desenho do Grafo (o **Organizar** refaz o layout, se preferir). Linhas sem equipamento numa das pontas e páginas com mais de 100 equipamentos são avisadas.
+
 ### Projeto em JSON
 
 **Projeto → Exportar projeto (.json)** e **Importar projeto (.json)** na barra lateral. A importação cria um projeto novo. Também dá para colar o JSON em **Projeto → JSON e CSV → Aplicar JSON** (isso substitui o projeto aberto; o ↶ desfaz).

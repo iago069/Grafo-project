@@ -21,7 +21,7 @@
     { titulo: "Exportar PDF, PNG ou JPG", grupo: "Exportar", icone: "pdf", fazer: clicar("btnPaginaPdf"), termos: "pdf imprimir png jpg jpeg imagem foto" },
     { titulo: "Baixar vetor SVG", grupo: "Exportar", icone: "vetor", fazer: clicar("btnBaixar"), termos: "svg vetor" },
     { titulo: "Exportar projeto (.json)", grupo: "Projeto", icone: "baixar", fazer: clicar("btnExportarProjeto"), termos: "backup salvar json", atalho: "Ctrl S" },
-    { titulo: "Importar projeto (.json)", grupo: "Projeto", icone: "enviar", fazer: function () { var i = document.getElementById("arquivoProjeto"); if (i) i.click(); }, termos: "abrir arquivo json" },
+    { titulo: "Importar projeto (.json ou .drawio)", grupo: "Projeto", icone: "enviar", fazer: function () { var i = document.getElementById("arquivoProjeto"); if (i) i.click(); }, termos: "abrir arquivo json drawio draw.io diagrams.net converter" },
     { titulo: "Baixar todos os projetos", grupo: "Projeto", icone: "pacote", fazer: clicar("btnExportarTodos"), termos: "backup tudo" },
     { titulo: "Novo projeto", grupo: "Projeto", icone: "mais", fazer: clicar("btnNovoProjeto"), termos: "criar projeto" },
     { titulo: "Histórico de versões", grupo: "Projeto", icone: "historico", fazer: clicar("btnHistorico"), visivel: existe("btnHistorico"), termos: "versao restaurar desfazer" },
