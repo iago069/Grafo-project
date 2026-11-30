@@ -170,6 +170,7 @@ Os racks ficam no próprio projeto (`racks` e `cabosRack` no JSON): salvam no na
 
 **Projeto → Importar projeto (.json ou .drawio)**, ou solte o arquivo em cima do diagrama. Aceita `.drawio` (com ou sem compressão), `.xml` e as exportações `.drawio.svg` e `.drawio.png` (com "Incluir uma cópia do meu diagrama"). Cada página com conteúdo vira um projeto novo, desenhado no padrão do Grafo:
 
+- **Ícone + caixa de texto** (o jeito mais comum de desenhar no draw.io): o ícone sem texto recebe a caixa de texto encostada nele — nome, modelo, IP, máscara (`255.255.255.252`) e gateway (`GW:`/`Gateway:`) — e as caixinhas com nome de porta encostadas no ícone viram as portas dos cabos que saem delas (cabo de porta a porta). Rótulos soltos como `100G` e `20KM` perto de uma linha viram a capacidade e a distância do cabo; o título do desenho (fonte grande) fica como nota.
 - **Equipamentos**: formas ligadas por cabos ou com ícone. O texto dá o nome, o IP (`10.0.0.1` ou `IP: 10.0.0.1/24`) e o modelo (`Modelo: S5720`); o tipo (OLT, ONU, Switch, Roteador, Servidor, Rádio, DWDM, Operadora, Firewall…) vem do texto e da forma/ícone do draw.io. Propriedades da forma (Editar dados: `ip`, `tipo`, `modelo`, `grupo`) também valem.
 - **Grupos**: contêiner, grupo ou *swimlane* com nome, ou um retângulo com nome desenhado por trás dos equipamentos (área do POP/rack).
 - **Portas**: quadradinho dentro do equipamento onde o cabo chega; texto na ponta do cabo; ou texto solto com cara de porta (`ge0/1`, `XE1/1/1`) perto da ponta.
@@ -177,6 +178,10 @@ Os racks ficam no próprio projeto (`racks` e `cabosRack` no JSON): salvam no na
 - **Notas**: textos soltos viram anotações. Formas decorativas sem texto ficam de fora.
 
 As posições são as do draw.io, afastadas para caber o desenho do Grafo (o **Organizar** refaz o layout, se preferir). Linhas sem equipamento numa das pontas e páginas com mais de 100 equipamentos são avisadas.
+
+### Exportar para o draw.io
+
+**Exportar → draw.io (.drawio)** baixa o diagrama aberto num arquivo que abre e edita no draw.io (app ou app.diagrams.net): ícone de cada equipamento com nome, modelo, IP e gateway embaixo (também como propriedades, em *Editar dados*), cabos ortogonais na cor do Grafo com as portas em caixinhas nas pontas e tipo/capacidade/VLAN no meio, grupos como áreas tracejadas e notas amarelas. Importar esse arquivo de volta no Grafo traz tudo como estava.
 
 ### Projeto em JSON
 

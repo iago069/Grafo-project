@@ -12,8 +12,11 @@
 // - linha (edge) → cabo; texto perto de uma ponta → porta daquela ponta; texto no
 //   meio → tipo do enlace, com capacidade ("10G") e VLAN reconhecidas; cor, tracejado
 //   e espessura vêm junto;
-// - texto solto → anotação (nota amarela); texto de porta perto da ponta de um cabo
-//   vira a porta dele em vez de nota;
+// - ícone sem texto com uma caixa de texto encostada (nome / modelo / IP / máscara /
+//   gateway) → equipamento com esses dados; caixinha com nome de porta encostada no
+//   ícone, ligada por um cabo → porta daquele equipamento (cabo de porta a porta);
+// - texto solto longe dos equipamentos → anotação (nota amarela); texto de porta perto
+//   da ponta de um cabo vira a porta dele em vez de nota;
 // - o resto (formas decorativas sem texto) é ignorado.
 // A posição de cada equipamento é a do draw.io, ampliada para caber o desenho do Grafo.
 (function () {
@@ -169,7 +172,9 @@
   var RE_PORTA = /^(?:(?:porta|port|p)\s*)?(?:[a-z]{1,4}[-_ ]?)?(?:[a-z]{0,18}[-_ ]?)?\d+(?:\s*[\/:.]\s*\d+){0,3}(?::\d+)?$/i;
   function pareceporta(t) {
     t = String(t || "").trim();
-    return !!t && t.length <= 30 && RE_PORTA.test(t) && !RE_IP.test(t) && !/^\d+(?:[.,]\d+)?\s*[gmtk](?:bps|b)?$/i.test(t);
+    if (!t || t.length > 30 || RE_IP.test(t) || /^\d+(?:[.,]\d+)?\s*[gmtk](?:bps|b)?$/i.test(t)) return false;
+    // "sfp+1/1", "qsfp+27", "QSFP28-100GE-1/29", "SFP+10GE-1/1": o "+" e prefixos longos também.
+    return RE_PORTA.test(t.replace(/\+/g, "")) || /^[a-z][\w+.-]{0,24}\d\s*[\/:]\s*\d+(?:\s*[\/:]\s*\d+){0,2}$/i.test(t);
   }
   var RE_CAPACIDADE = /\b(\d+(?:[.,]\d+)?)\s*(G|M|T)(?:bps|b|bit\/s)?\b/i;
 
@@ -197,7 +202,8 @@
       return { tipo: dado.slice(0, 40), icone: achado && achado.icone ? IMG + achado.icone : "" };
     }
     var forma = [estilo.shape, estilo.image, estilo.prIcon, estilo.resIcon, estilo._base].filter(Boolean).join(" ").toLowerCase();
-    var porTexto = TIPOS.find(function (t) { return t.re.test(rotulo.toLowerCase()); });
+    rotulo = rotulo.toLowerCase().replace(/_/g, " ");
+    var porTexto = TIPOS.find(function (t) { return t.re.test(rotulo); });
     var porForma = TIPOS.find(function (t) { return t.re.test(forma); });
     var t = porTexto || porForma || TIPOS[TIPOS.length - 1];
     return { tipo: t.tipo, icone: t.icone ? IMG + t.icone : "" };
@@ -254,6 +260,8 @@
       else if (e._base === "swimlane" || e.swimlane === "1" || e.container === "1" || e._base === "group" || e.group === "1" ||
         filhosV.some(function (f) { return !ehPortaFilha(f) && !ehTexto(f); })) r = "grupo";
       else if (ehTexto(c)) r = nomeTxt ? "texto" : "nada";
+      // Caixinha com nome de porta (mesmo com borda e cabo ligado nela) não é equipamento.
+      else if (pareceporta(nomeTxt) && !e.image && !(e.shape && /mxgraph\./.test(e.shape)) && Math.min(c.geo.w, c.geo.h) <= 32 && Math.max(c.geo.w, c.geo.h) <= 100) r = "texto";
       else if (!nomeTxt && !ligados[c.id] && !e.image && !(e.shape && /mxgraph\./.test(e.shape))) r = "nada";
       else if (!ligados[c.id] && !e.image && !(e.shape && /mxgraph\./.test(e.shape)) && (linhas(c.valor).length > 3 || nomeTxt.length > 60)) r = "texto";
       else r = "equipamento";
@@ -299,29 +307,97 @@
       usados[id] = true;
       return id;
     }
+    // Jeito comum de desenhar no draw.io: o ícone sem texto e, encostadas nele, uma
+    // caixa de texto com nome / modelo / IP / máscara / gateway e caixinhas com o nome
+    // das portas (o cabo liga porta a porta). Cada texto vai para o equipamento mais
+    // perto (pela borda), desde que esteja encostado nele.
+    var eqCels = vertices.filter(function (c) { return tipoCel[c.id] === "equipamento"; });
+    function folga(a, b) {
+      var A = caixa(a), B = caixa(b);
+      return Math.hypot(Math.max(0, A.x1 - B.x2, B.x1 - A.x2), Math.max(0, A.y1 - B.y2, B.y1 - A.y2));
+    }
+    function donoDe(c, fator) {
+      var melhor = null, dMin = Infinity;
+      eqCels.forEach(function (e) {
+        if (e === c) return;
+        var d = folga(c, e), limite = Math.max(40, fator * Math.max(e.geo.w, e.geo.h));
+        if (d <= limite && d < dMin) { dMin = d; melhor = e; }
+      });
+      return melhor;
+    }
+    // Título do desenho (fonte grande ou texto comprido) continua nota.
+    function ehTitulo(c) {
+      var fonte = Math.max(numero(c.estilo.fontSize, 12), numero((/font-size:\s*(\d+)/i.exec(c.valor || "") || [])[1], 0));
+      return fonte >= 18 || texto(c.valor).length > 150;
+    }
+    // Cada ícone recebe no máximo uma caixa com nome (as só de IP/máscara/gateway podem
+    // ser várias): com dois ícones colados, o nome vai para o mais perto ainda livre.
+    // "100G", "20KM": rótulo de enlace solto perto da linha, não nome de equipamento.
+    var RE_MEDIDA = /^\d+(?:[.,]\d+)?\s*(?:[gmt](?:bps|b|bit\/s)?|km)$/i;
+    function ehMedida(c) { return RE_MEDIDA.test(texto(c.valor)); }
+    var fichasDe = {}, textoUsado = {}, temNome = {}, pares = [];
+    function soDados(c) {
+      return linhas(c.valor).every(function (l) {
+        return RE_IP.test(l) || /^(ip|host|gw|gateway|mask|netmask|m[aá]scara)\s*[:=]/i.test(l) || /^(?:\d{1,3}\.){3}\d{1,3}$/.test(l);
+      });
+    }
+    vertices.forEach(function (c) {
+      if (tipoCel[c.id] !== "texto" || pareceporta(texto(c.valor)) || ehTitulo(c) || ehMedida(c) || c.estilo.grafoNota) return;
+      eqCels.forEach(function (e) {
+        var d = folga(c, e);
+        // Equipamento que já tem nome no próprio texto só ganha caixa de dados (IP).
+        if (d <= Math.max(40, 0.6 * Math.max(e.geo.w, e.geo.h)) && !(texto(e.valor) && !soDados(c))) pares.push({ texto: c, eq: e, d: d });
+      });
+    });
+    function juntar(p) {
+      (fichasDe[p.eq.id] = fichasDe[p.eq.id] || []).push(p.texto);
+      textoUsado[p.texto.id] = true;
+    }
+    pares.sort(function (a, b) { return a.d - b.d; });
+    pares.forEach(function (p) {
+      if (textoUsado[p.texto.id]) return;
+      var nomeia = !soDados(p.texto);
+      if (nomeia && temNome[p.eq.id]) return;
+      if (nomeia) temNome[p.eq.id] = true;
+      juntar(p);
+    });
+    // Sem ícone livre por perto: complementa o mais perto (modelo, descrição...).
+    pares.forEach(function (p) { if (!textoUsado[p.texto.id]) juntar(p); });
+
+    var RE_MASCARA = /^(?:255|254|252|248|240|224|192|128|0)(?:\.(?:255|254|252|248|240|224|192|128|0)){3}$/;
     vertices.filter(function (c) { return tipoCel[c.id] === "equipamento"; }).forEach(function (c) {
-      var ls = linhas(c.valor), ex = c.extras, ip = "", mascara = "", modelo = "", nome = "", resto = [];
+      var ls = linhas(c.valor), ex = c.extras, ip = "", mascara = "", gateway = "", modelo = "", nome = "", resto = [];
+      // Caixas encostadas: de cima para baixo (o nome costuma vir em cima).
+      (fichasDe[c.id] || []).sort(function (a, b) { return abs(a).y - abs(b).y || abs(a).x - abs(b).x; })
+        .forEach(function (f) { ls = ls.concat(linhas(f.valor)); });
       ls.forEach(function (l) {
-        var kv = /^(ip|modelo|model|tipo|type|grupo|group|vlan|serial|s\/n|mac|local)\s*[:=]\s*(.+)$/i.exec(l);
+        var kv = /^(ip|host|endere[cç]o|modelo|model|tipo|type|grupo|group|gw|gateway|mask|netmask|m[aá]scara|vlan|serial|s\/n|mac|local)\s*[:=]\s*(.+)$/i.exec(l);
         if (kv) {
-          var k = kv[1].toLowerCase();
-          if (k === "ip") { var mi = RE_IP.exec(kv[2]); if (mi) { ip = ip || mi[1]; mascara = mascara || (mi[2] || ""); } return; }
-          if (k === "modelo" || k === "model") { modelo = modelo || kv[2]; return; }
-          if (k === "tipo" || k === "type") { ex = Object.assign({ tipo: kv[2] }, ex); return; }
-          if (k === "grupo" || k === "group") { ex = Object.assign({ grupo: kv[2] }, ex); return; }
+          var k = kv[1].toLowerCase(), v = kv[2].trim();
+          if (k === "ip" || k === "host" || /^endere/.test(k)) { var mi = RE_IP.exec(v); if (mi) { ip = ip || mi[1]; mascara = mascara || (mi[2] || ""); } return; }
+          if (k === "gw" || k === "gateway") { var mg = RE_IP.exec(v); if (mg) gateway = gateway || mg[1]; return; }
+          if (k === "mask" || k === "netmask" || /^m[aá]scara$/.test(k)) { if (RE_MASCARA.test(v) || /^\/?\d{1,2}$/.test(v)) mascara = v; return; }
+          if (k === "modelo" || k === "model") { modelo = modelo || v; return; }
+          if (k === "tipo" || k === "type") { ex = Object.assign({ tipo: v }, ex); return; }
+          if (k === "grupo" || k === "group") { ex = Object.assign({ grupo: v }, ex); return; }
           resto.push(l); return;
         }
+        if (RE_MASCARA.test(l)) { mascara = l; return; }
         var m = RE_IP.exec(l);
-        if (m && !ip && l.replace(m[0], "").replace(/[^a-z0-9]/gi, "").length <= 3) { ip = m[1]; mascara = m[2] || ""; return; }
+        if (m && !ip && l.replace(m[0], "").replace(/[^a-z0-9]/gi, "").length <= 3) { ip = m[1]; mascara = mascara || m[2] || ""; return; }
         if (!nome) nome = l; else resto.push(l);
       });
       if (ex.ip && !ip) { var mi2 = RE_IP.exec(ex.ip); if (mi2) { ip = mi2[1]; mascara = mi2[2] || ""; } }
-      nome = (nome || ex.nome || ex.name || ip || "Equipamento").slice(0, 60);
+      if (ex.gateway && !gateway) { var mg2 = RE_IP.exec(ex.gateway); if (mg2) gateway = mg2[1]; }
+      if (ex.mascara && !mascara) mascara = String(ex.mascara);
+      nome = (nome || ex.nome || ex.name || ip || "").slice(0, 60);
       modelo = (modelo || ex.modelo || ex.model || resto.join(" · ")).slice(0, 60);
       var t = tipoDe(nome + " " + modelo, c.estilo, ex);
+      nome = nome || t.tipo;
       var eq = { id: idDe(nome), nome: nome, tipo: t.tipo, modelo: modelo, grupo: String(ex.grupo || grupoDe(c)).slice(0, 40),
         status: "ativo", ip: ip, icone: t.icone, imagem: "", corFonte: "#16323D", deslocamento: { x: 0, y: 0 } };
       if (mascara) eq.mascara = mascara;
+      if (gateway) eq.gateway = gateway;
       if (ex.municipio) eq.municipio = String(ex.municipio).slice(0, 80);
       eq._centro = centro(c);
       eqPorCel[c.id] = eq;
@@ -329,9 +405,20 @@
     });
 
     // Ponta de um cabo → { eq, porta }. Ligado numa porta (filha), o equipamento é o pai.
+    var portaUsada = {};
     function equipamentoDaCelula(id) {
       for (var c = porId[id]; c; c = porId[c.pai]) {
         if (eqPorCel[c.id]) return { eq: eqPorCel[c.id], porta: c.id !== id ? texto(porId[id].valor) : "" };
+      }
+      // Caixinha de porta (ou forma qualquer) solta, encostada num equipamento.
+      var cel = porId[id];
+      if (cel && cel.vertice && cel.geo && (tipoCel[cel.id] === "texto" || tipoCel[cel.id] === "nada")) {
+        var dono = donoDe(cel, 1);
+        if (dono && eqPorCel[dono.id]) {
+          portaUsada[cel.id] = true;
+          var t = texto(cel.valor);
+          return { eq: eqPorCel[dono.id], porta: pareceporta(t) ? t : "" };
+        }
       }
       return null;
     }
@@ -375,7 +462,7 @@
       function portaPerto(alvo, outro) {
         var melhor = null, dMin = Infinity;
         textosDePorta.forEach(function (tp) {
-          if (tp.usado) return;
+          if (tp.usado || portaUsada[tp.cel.id]) return;
           var dA = Math.hypot(tp.centro.x - alvo.x, tp.centro.y - alvo.y), dB = Math.hypot(tp.centro.x - outro.x, tp.centro.y - outro.y);
           var raio = Math.max(120, Math.hypot(outro.x - alvo.x, outro.y - alvo.y) * 0.35);
           if (dA < raio && dA < dB && dA < dMin) { dMin = dA; melhor = tp; }
@@ -401,13 +488,42 @@
       var cor = corHex(e.strokeColor);
       if (cor && cor !== "#000000") c.cor = cor;
       if (vlan) c.vlan = vlan;
+      // Trajeto da linha (pontas e curvas) para achar os rótulos soltos perto dela.
+      var curvas = (a.geo && a.geo.pontos || []).map(function (p) { return pontoAbs(a, p); });
+      c._trilha = [pS || po].concat(curvas, [pT || pd]);
       conexoes.push(c);
     });
     if (semPonta) avisos.push(semPonta + (semPonta === 1 ? " linha sem equipamento numa das pontas ficou de fora" : " linhas sem equipamento numa das pontas ficaram de fora"));
 
-    // Notas: textos soltos que não viraram porta.
-    var notas = vertices.filter(function (c) { return classificar(c) === "texto"; })
+    // "100G" / "20KM" solto perto de um cabo: capacidade ou distância dele.
+    function distSegmento(p, a, b) {
+      var dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy;
+      var t = l ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)) : 0;
+      return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+    }
+    vertices.forEach(function (c) {
+      if (tipoCel[c.id] !== "texto" || !ehMedida(c)) return;
+      var p = centro(c), melhor = null, dMin = 60;
+      conexoes.forEach(function (cx) {
+        for (var i = 1; i < cx._trilha.length; i++) {
+          var d = distSegmento(p, cx._trilha[i - 1], cx._trilha[i]);
+          if (d < dMin) { dMin = d; melhor = cx; }
+        }
+      });
+      if (!melhor) return;
+      var t = texto(c.valor).replace(/\s+/g, "").toUpperCase();
+      if (/KM$/.test(t)) melhor.tipo = (melhor.tipo ? melhor.tipo + " · " : "") + t;
+      else if (!melhor.potencia) melhor.potencia = t.replace(/(BPS|B|BIT\/S)$/, "").replace(",", ".");
+      else if (melhor.potencia !== t) return;
+      textoUsado[c.id] = true;
+    });
+    conexoes.forEach(function (cx) { delete cx._trilha; });
+
+    // Notas: textos soltos que não viraram nome, dado nem porta de equipamento. Nome
+    // de porta encostado num equipamento sem cabo é só a etiqueta da porta: fica fora.
+    var notas = vertices.filter(function (c) { return classificar(c) === "texto" && !textoUsado[c.id] && !portaUsada[c.id]; })
       .filter(function (c) { return !textosDePorta.some(function (tp) { return tp.cel === c && tp.usado; }); })
+      .filter(function (c) { return !(pareceporta(texto(c.valor)) && donoDe(c, 1)); })
       .map(function (c) { return { cel: c, texto: linhas(c.valor).join("\n").slice(0, 500) }; });
 
     // Escala: o draw.io desenha ícones pequenos; o Grafo, cartões maiores. Afasta os

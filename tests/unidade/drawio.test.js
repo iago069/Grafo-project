@@ -122,3 +122,34 @@ test("arquivo que não é do draw.io dá erro claro", async () => {
   await assert.rejects(D.converter("<html><body>oi</body></html>"), /não é um arquivo do draw.io/);
   await assert.rejects(D.converter(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0, 0, 0, 0])), /não tem um diagrama do draw.io/);
 });
+
+test("ícone sem texto + caixa de texto encostada + caixinhas de porta: nome, IP, máscara, gateway e cabo porta a porta", async () => {
+  const porta = (id, v, x, y) => `<mxCell id="${id}" value="${v}" style="text;html=1;strokeColor=#51CB51;fillColor=default;rounded=1;" vertex="1" parent="1"><mxGeometry x="${x}" y="${y}" width="60" height="30" as="geometry"/></mxCell>`;
+  const modelo = `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+    <mxCell id="t" value="&lt;font style=&quot;font-size: 24px;&quot;&gt;DIAGRAMA DE MONITORAMENTO POP CENTRO&lt;/font&gt;" style="text;html=1;" vertex="1" parent="1"><mxGeometry x="300" y="0" width="600" height="30" as="geometry"/></mxCell>
+    <mxCell id="sw" value="&lt;div&gt;&lt;br&gt;&lt;/div&gt;" style="shape=mxgraph.cisco19.rect;prIcon=l2_switch;" vertex="1" parent="1"><mxGeometry x="100" y="200" width="120" height="120" as="geometry"/></mxCell>
+    <mxCell id="swn" value="POP-CTR01_DISTR-14&lt;div&gt;DM4370 4GT+4GX+4XS&lt;/div&gt;&lt;div&gt;10.200.0.14/32&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="70" y="160" width="180" height="40" as="geometry"/></mxCell>
+    <mxCell id="rb" value="" style="image;html=1;image=img/lib/azure2/networking/Virtual_Router.svg;" vertex="1" parent="1"><mxGeometry x="600" y="200" width="120" height="120" as="geometry"/></mxCell>
+    <mxCell id="rbn" value="POP-CTR01_RBM01&lt;div&gt;Host: 172.25.0.202/30&lt;/div&gt;&lt;div&gt;Gateway: 172.25.0.201&lt;/div&gt;&lt;div&gt;255.255.255.252&lt;/div&gt;" style="text;html=1;" vertex="1" parent="1"><mxGeometry x="580" y="140" width="160" height="60" as="geometry"/></mxCell>
+    ${porta("p1", "XGE1/3", 215, 245)}${porta("p2", "ETH1", 545, 245)}${porta("p3", "ETH9", 715, 290)}
+    <mxCell id="e1" edge="1" parent="1" source="p1" target="p2" style="strokeColor=#1E6FD9;strokeWidth=4;"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="km" value="20KM" style="text;html=1;" vertex="1" parent="1"><mxGeometry x="360" y="235" width="50" height="20" as="geometry"/></mxCell>
+  </root></mxGraphModel>`;
+  const [r] = await D.converter(`<mxfile><diagram name="P">${modelo}</diagram></mxfile>`);
+  const p = simples(r.projeto);
+  const eq = Object.fromEntries(p.equipamentos.map(e => [e.nome, e]));
+  assert.deepEqual(Object.keys(eq).sort(), ["POP-CTR01_DISTR-14", "POP-CTR01_RBM01"]);
+  assert.equal(eq["POP-CTR01_DISTR-14"].tipo, "Switch");
+  assert.equal(eq["POP-CTR01_DISTR-14"].modelo, "DM4370 4GT+4GX+4XS");
+  assert.equal(eq["POP-CTR01_DISTR-14"].ip, "10.200.0.14");
+  assert.equal(eq["POP-CTR01_RBM01"].tipo, "Roteador");
+  assert.equal(eq["POP-CTR01_RBM01"].ip, "172.25.0.202");
+  assert.equal(eq["POP-CTR01_RBM01"].mascara, "255.255.255.252");
+  assert.equal(eq["POP-CTR01_RBM01"].gateway, "172.25.0.201");
+  assert.equal(p.conexoes.length, 1);
+  const c = p.conexoes[0];
+  assert.deepEqual([c.saida, c.chegada, c.tipo, c.cor], ["XGE1/3", "ETH1", "20KM", "#1E6FD9"]);
+  assert.deepEqual(p.anotacoes.map(a => a.texto), ["DIAGRAMA DE MONITORAMENTO POP CENTRO"], "só o título vira nota (porta sem cabo e nomes não)");
+  const v = E.validarProjeto(p, "estrito");
+  assert.ok(v.ok, JSON.stringify(v.erros));
+});

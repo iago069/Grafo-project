@@ -72,3 +72,42 @@ test("soltar o .drawio em cima do diagrama também importa; arquivo errado avisa
   assert.deepEqual(pagina.erros, []);
   await pagina.context().close();
 });
+
+test("Exportar → draw.io (.drawio): arquivo abre no draw.io com ícones, nomes, IPs, portas e notas; importar de volta traz tudo", async () => {
+  const projetos = { "Rede Centro": {
+    equipamentos: [
+      { id: "olt", nome: "OLT-CENTRO", tipo: "OLT", ip: "10.0.0.2", mascara: "/30", gateway: "10.0.0.1", modelo: "Parks 40016", grupo: "POP Centro", icone: "./assets/images/equipamentos/OLT.png" },
+      { id: "sw", nome: "SW-DISTR", tipo: "Switch", ip: "10.0.0.5", grupo: "POP Centro", icone: "./assets/images/equipamentos/SWITCH.png" },
+      { id: "rb", nome: "RB-BORDA", tipo: "Roteador", icone: "./assets/images/equipamentos/MIKROTIK.png" }
+    ],
+    conexoes: [
+      { de: "rb", para: "sw", saida: "sfp-sfpplus1", chegada: "XE1/1/1", tipo: "Fibra", potencia: "10G", vlan: "100", cor: "#D32F2F", estilo: "dashed", grossura: 6 },
+      { de: "sw", para: "olt", saida: "GE1/1", chegada: "XGE0/0", tipo: "", potencia: "1G" }
+    ],
+    anotacoes: [{ id: "n1", texto: "Link em obra", x: 0, y: 300, cor: "#FFF3B0" }]
+  } };
+  const pagina = await abrirPagina(navegador, site, { projetos });
+  await esperarDiagrama(pagina);
+  await pagina.click("#btnExportarMenu");
+  const [download] = await Promise.all([pagina.waitForEvent("download"), pagina.click("#btnExportarDrawio")]);
+  assert.match(download.suggestedFilename(), /\.drawio$/);
+  const xml = require("fs").readFileSync(await download.path(), "utf8");
+  assert.match(xml, /^<mxfile/);
+  assert.match(xml, /image=data:image\/png,iVBOR/, "ícone embutido no formato do draw.io");
+  assert.match(xml, /labelBorderColor=#51CB51/, "porta em caixinha");
+  assert.match(xml, /strokeColor=#D32F2F/);
+  assert.match(await pagina.textContent("#toasts"), /exportado para o draw\.io/);
+
+  const [volta] = await pagina.evaluate(x => window.GrafoDrawio.converter(x), xml);
+  const eq = Object.fromEntries(volta.projeto.equipamentos.map(e => [e.nome, e]));
+  assert.deepEqual(Object.keys(eq).sort(), ["OLT-CENTRO", "RB-BORDA", "SW-DISTR"]);
+  assert.deepEqual([eq["OLT-CENTRO"].tipo, eq["OLT-CENTRO"].ip, eq["OLT-CENTRO"].mascara, eq["OLT-CENTRO"].gateway, eq["OLT-CENTRO"].modelo, eq["OLT-CENTRO"].grupo],
+    ["OLT", "10.0.0.2", "/30", "10.0.0.1", "Parks 40016", "POP Centro"]);
+  assert.equal(eq["RB-BORDA"].tipo, "Roteador");
+  const c = volta.projeto.conexoes.find(c => c.saida === "sfp-sfpplus1");
+  assert.deepEqual([c.chegada, c.tipo, c.potencia, c.vlan, c.cor, c.estilo], ["XE1/1/1", "Fibra", "10G", "100", "#D32F2F", "dashed"]);
+  assert.equal(volta.projeto.conexoes.length, 2);
+  assert.deepEqual(volta.projeto.anotacoes.map(a => a.texto), ["Link em obra"]);
+  assert.deepEqual(pagina.erros, []);
+  await pagina.context().close();
+});
