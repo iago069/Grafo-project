@@ -419,6 +419,8 @@
       if (ex.ip && !ip) { var mi2 = RE_IP.exec(ex.ip); if (mi2) { ip = mi2[1]; mascara = mi2[2] || ""; } }
       if (ex.gateway && !gateway) { var mg2 = RE_IP.exec(ex.gateway); if (mg2) gateway = mg2[1]; }
       if (ex.mascara && !mascara) mascara = String(ex.mascara);
+      // Exportado pelo Grafo: o nome inteiro vai no atributo (o rótulo pode quebrar no "|").
+      if (ex.nome && ex.grafo) { resto = resto.filter(function (l) { return String(ex.nome).indexOf(l) < 0; }); nome = String(ex.nome); }
       nome = (nome || ex.nome || ex.name || ip || "").slice(0, 60);
       modelo = (modelo || ex.modelo || ex.model || resto.join(" · ")).slice(0, 60);
       var t = tipoDe(nome + " " + modelo, c.estilo, ex);
@@ -479,9 +481,10 @@
       (filhosDe[a.id] || []).forEach(function (r) {
         var t = texto(r.valor);
         if (!t) return;
-        var x = r.geo ? r.geo.x : 0;
-        if (x <= -0.45 && !saida && pareceporta(t)) saida = t;
-        else if (x >= 0.45 && !chegada && pareceporta(t)) chegada = t;
+        // Porta em caixinha (borda no rótulo) vale perto de qualquer ponta; sem caixinha, só bem na ponta.
+        var x = r.geo ? r.geo.x : 0, limiar = r.estilo && r.estilo.labelBorderColor && r.estilo.labelBorderColor !== "none" ? 0.05 : 0.45;
+        if (x <= -limiar && !saida && pareceporta(t)) saida = t;
+        else if (x >= limiar && !chegada && pareceporta(t)) chegada = t;
         else meio.push(t);
       });
       // Texto solto com cara de porta perto de uma das pontas.

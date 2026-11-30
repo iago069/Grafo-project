@@ -78,7 +78,7 @@ test("Exportar → draw.io (.drawio): arquivo abre no draw.io com ícones, nomes
     equipamentos: [
       { id: "olt", nome: "OLT-CENTRO", tipo: "OLT", ip: "10.0.0.2", mascara: "/30", gateway: "10.0.0.1", modelo: "Parks 40016", grupo: "POP Centro", icone: "./assets/images/equipamentos/OLT.png" },
       { id: "sw", nome: "SW-DISTR", tipo: "Switch", ip: "10.0.0.5", grupo: "POP Centro", icone: "./assets/images/equipamentos/SWITCH.png" },
-      { id: "rb", nome: "RB-BORDA", tipo: "Roteador", icone: "./assets/images/equipamentos/MIKROTIK.png" }
+      { id: "rb", nome: "RB-BORDA | Centro", tipo: "Roteador", icone: "./assets/images/equipamentos/MIKROTIK.png" }
     ],
     conexoes: [
       { de: "rb", para: "sw", saida: "sfp-sfpplus1", chegada: "XE1/1/1", tipo: "Fibra", potencia: "10G", vlan: "100", redeVlan: "172.20.7.92/30", distanciaKm: 12.5, cor: "#D32F2F", estilo: "dashed", grossura: 6 },
@@ -96,14 +96,18 @@ test("Exportar → draw.io (.drawio): arquivo abre no draw.io com ícones, nomes
   assert.match(xml, /image=data:image\/png,iVBOR/, "ícone embutido no formato do draw.io");
   assert.match(xml, /labelBorderColor=#51CB51/, "porta em caixinha");
   assert.match(xml, /strokeColor=#D32F2F/);
+  assert.match(xml, /&lt;b&gt;RB-BORDA&lt;br&gt;Centro&lt;\/b&gt;/, "nome longo quebra no |");
+  const saidas = [...xml.matchAll(/exitX=([\d.]+);exitY=([\d.]+);[^"]*entryX=([\d.]+);entryY=([\d.]+)/g)];
+  assert.equal(saidas.length, 2, "cada cabo sai e chega por um ponto definido do ícone");
   assert.match(await pagina.textContent("#toasts"), /exportado para o draw\.io/);
 
   const [volta] = await pagina.evaluate(x => window.GrafoDrawio.converter(x), xml);
   const eq = Object.fromEntries(volta.projeto.equipamentos.map(e => [e.nome, e]));
-  assert.deepEqual(Object.keys(eq).sort(), ["OLT-CENTRO", "RB-BORDA", "SW-DISTR"]);
+  assert.deepEqual(Object.keys(eq).sort(), ["OLT-CENTRO", "RB-BORDA | Centro", "SW-DISTR"]);
   assert.deepEqual([eq["OLT-CENTRO"].tipo, eq["OLT-CENTRO"].ip, eq["OLT-CENTRO"].mascara, eq["OLT-CENTRO"].gateway, eq["OLT-CENTRO"].modelo, eq["OLT-CENTRO"].grupo],
     ["OLT", "10.0.0.2", "/30", "10.0.0.1", "Parks 40016", "POP Centro"]);
-  assert.equal(eq["RB-BORDA"].tipo, "Roteador");
+  assert.equal(eq["RB-BORDA | Centro"].tipo, "Roteador");
+  assert.equal(eq["RB-BORDA | Centro"].modelo || "", "", "a segunda linha do nome não vira modelo");
   const c = volta.projeto.conexoes.find(c => c.saida === "sfp-sfpplus1");
   assert.deepEqual([c.chegada, c.tipo, c.potencia, c.vlan, c.redeVlan, c.distanciaKm, c.cor, c.estilo], ["XE1/1/1", "Fibra", "10G", "100", "172.20.7.92/30", 12.5, "#D32F2F", "dashed"]);
   assert.equal(volta.projeto.conexoes.length, 2);
