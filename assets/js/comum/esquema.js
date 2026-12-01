@@ -932,7 +932,58 @@
   }
 
 
+  // ---- Nome de porta ----------------------------------------------------------------
+  // Nomenclatura das portas de OLT, switch, roteador e MikroTik, para separar a porta
+  // que vem grudada no nome ("POP-X_DISTR-2_MGMT" → equipamento "POP-X_DISTR-2", porta
+  // "MGMT"; "ENLACE_OLT-34_XE0/0" → "OLT-34", porta "XE0/0").
+  //   Gerência ......... MGMT, MGT, MGMT0, mgmt 1/1 (Datacom), MEth0/0/1 (Huawei), mng1 (ZTE), OOB,
+  //                      em0 / fxp0 / me0 (Juniper), iLO, iDRAC, IPMI, BMC, Console
+  //   MikroTik ......... ether1, sfp1, sfp-sfpplus1, sfpplus1, sfp28-1, qsfp28-1-1, qsfpplus1-1, combo1, wlan1, wifi1, lte1, bonding1
+  //   Datacom (DmOS) ... gigabit-ethernet-1/1/1, ten-gigabit-ethernet-1/1/1, twenty-five-g-ethernet-1/1/1,
+  //                      forty-gigabit-ethernet-1/1/1, hundred-gigabit-ethernet-1/1/1, gpon 1/1/1, lag-1
+  //                      (curtos no Grafo: GE1/1/1, XE1/1/1, 25GE1/1/1, XL1/1/1, HE1/1/1)
+  //   Huawei ........... GE0/0/1, XGE0/0/1 (XGigabitEthernet), 10GE1/0/1, 25GE, 40GE, 100GE1/0/1, Eth-Trunk1,
+  //                      GPON 0/1/0 nas OLTs MA5600/MA5800
+  //   ZTE (OLT) ........ gpon-olt_1/1/1, gpon_olt-1/1/1, xgei-1/1/1, gei_1/1/1
+  //   Cisco ............ Gi1/0/1, Te1/1/1, Hu1/0/1, Fa0/1, Ethernet1/1, Eth1/1, Port-channel1, Mgmt0
+  //   Juniper .......... ge-0/0/0, xe-0/0/0, et-0/0/0, mge-0/0/0, ae0 (e "XE_0_0_34" escrito nas descrições)
+  //   PON genérico ..... gpon1/1, epon1, xgspon1/1/1, pon1
+  // ("Gerência" no fim fica no nome: "RB-GERENCIA-01" é o roteador da gerência, não uma porta.)
+  var PORTA_SEM_NUMERO = "mgmt|mgt|oob|ilo|idrac|ipmi|bmc|console";
+  var RE_TOKEN_PORTA = new RegExp("^(?:" + [
+    "(?:" + PORTA_SEM_NUMERO + ")(?: ?\\d+(?:[\\/:]\\d+)*)?",
+    "(?:mng|meth)[-_ ]?\\d+(?:\\/\\d+)*",
+    "(?:fxp|em|me)\\d",
+    "(?:sfp-sfpplus|sfpplus|sfp28-|qsfp28-|qsfpplus|ether|eth|sfp|combo|wlan|wifi|lte|bonding)\\d+(?:-\\d+)?",
+    "(?:(?:ten|hundred|forty|twenty-five|twentyfive|10|25|40|100)-?)?(?:g-|giga-?|gigabit-?)?ethernet[-_ ]?\\d+(?:\\/\\d+)+",
+    "(?:x|ten|hundred|forty|twentyfive)?gig(?:abit)?(?:e|ethernet)[-_ ]?\\d+(?:\\/\\d+)+",
+    "(?:gpon-olt|gpon_olt|gpon-onu|xgspon|xgpon|gpon|epon|pon|xgei|gei|eth-trunk|port-channel|lag|ae)[-_ ]?\\d+(?:[\\/:]\\d+)*",
+    "(?:100ge|40ge|25ge|10ge|xge|tge|hge|mge|ge|xe|he|hu|xl|gi|fa|fe|te|tg|et)[-_ ]?\\d+(?:[\\/:]\\d+)*",
+    "(?:xe|ge|he|et)_\\d+(?:_\\d+)+"
+  ].join("|") + ")$", "i");
+  function ehNomeDePorta(texto) { return RE_TOKEN_PORTA.test(String(texto == null ? "" : texto).trim()); }
+  // { nome, porta } — porta vazia quando o fim do nome não é uma porta. Sobra pelo
+  // menos um nome de 2 caracteres com letra; o "-" só separa se o resto não for número.
+  function separarPortaDoNome(nome) {
+    var t = String(nome == null ? "" : nome).trim();
+    // O nome inteiro é uma porta ("10giga-ethernet0/0"): não há o que separar.
+    if (ehNomeDePorta(t)) return { nome: t, porta: "" };
+    // Tenta o pedaço mais longo do fim que seja porta ("XE_0_0_34", "gpon-olt_1/1/1", "mgmt 1/1").
+    var cortes = [];
+    for (var i = 1; i < t.length; i++) if (/[_\s-]/.test(t[i - 1]) && !/[_\s-]/.test(t[i])) cortes.push(i);
+    for (var k = 0; k < cortes.length; k++) {
+      var fim = t.slice(cortes[k]), resto = t.slice(0, cortes[k]).replace(/[_\s-]+$/, "");
+      if (resto.length < 2 || !/[a-z]/i.test(resto) || !ehNomeDePorta(fim)) continue;
+      // "DISTR-7_XE1": ok; mas "SW-2" não (o "-2" é parte do nome).
+      var porta = fim.replace(/^((?:xe|ge|he|et))_(\d+(?:_\d+)+)$/i, function (_, p, n) { return p + n.replace(/_/g, "/"); });
+      return { nome: resto, porta: porta };
+    }
+    return { nome: t, porta: "" };
+  }
+
   global.GrafoEsquema = {
+    ehNomeDePorta: ehNomeDePorta,
+    separarPortaDoNome: separarPortaDoNome,
     CATEGORIAS_RACK: CATEGORIAS_RACK,
     MODELOS_RACK: MODELOS_RACK,
     STATUS_RACK: STATUS_RACK,

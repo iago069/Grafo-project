@@ -42,6 +42,7 @@
 - **Status** por equipamento: ativo, em manutenção ou offline.
 - **Capacidade** livre nos cabos, padronizada sozinha (`10 gbps` → `10G`, `2,5g` → `2.5G`, `100 Mb` → `100M`).
 - **Portas com nome curto e capacidade pela porta**: `ten-gigabit-ethernet-1/1/1` → `XE1/1/1` (10G) e `hundred-gigabit-ethernet-1/1/1` → `HE1/1/1` (100G; `HU1/1/1` também vira `HE1/1/1`). O cabo sugere a próxima porta livre do modelo e a capacidade pela porta. Ao ler descrições como `ENLACE_POP-SCR03_DISTR-8_HE1/1`, o equipamento fica só `POP-SCR03_DISTR-8` e a porta do outro lado, `HE1/1`.
+- **Porta grudada no nome**: em `POP-X_DISTR-2_MGMT`, `RB-BORDA_ether1`, `OLT-ZTE_gpon-olt_1/1/1` ou `SW_XGE0/0/1`, o fim é a porta (gerência MGMT/MEth/fxp0/iLO, MikroTik ether/sfp/sfp-sfpplus/qsfp28, Datacom GE/XE/HE, Huawei GE/XGE/100GE/Eth-Trunk, ZTE gpon-olt/xgei, Cisco Gi/Te/Hu, Juniper ge-/xe-/et-, PON). Ao importar do draw.io ou ler texto, o equipamento fica só com o nome e a porta vai para o cabo; se o equipamento sem a porta já existe, é o mesmo. Em projetos que já têm isso, o **Verificar diagrama** aponta e o **Corrigir** arruma (o ↶ desfaz).
 - Estilo do cabo: contínuo, tracejado ou pontilhado, com cor e espessura.
 
 **Edição**

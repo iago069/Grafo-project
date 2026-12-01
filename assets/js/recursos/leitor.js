@@ -142,8 +142,14 @@
     // A velocidade no fim ("…_HE1/1 100G", "…_XE2-10G") não faz parte do nome nem da porta.
     var d = limpar(desc).replace(/^(?:enlace|uplink|downlink|link|router)[_\s-]+/i, "");
     var RE_COM_PORTA = /^(.+?)[_\s-]+((?:xe|he|hu|xl|ge|et|te|eth|gi|tge|hge|sfp|pon)(?:[-_]?\d+)(?:[\/_]\d+)*)$/i;
-    var m = RE_COM_PORTA.exec(d) || RE_COM_PORTA.exec(d.replace(/[_\s-]+\(?\d+(?:[.,]\d+)?\s*g(?:bps)?\)?$/i, ""));
-    if (!m) return { vizinho: d };
+    var semVelocidade = d.replace(/[_\s-]+\(?\d+(?:[.,]\d+)?\s*g(?:bps)?\)?$/i, "");
+    var m = RE_COM_PORTA.exec(d) || RE_COM_PORTA.exec(semVelocidade);
+    if (!m) {
+      // Outras nomenclaturas (MGMT, ether1, sfp-sfpplus1, gpon-olt_1/1/1, XGE0/0/1…): esquema.js.
+      var E = window.GrafoEsquema, s = E && E.separarPortaDoNome ? E.separarPortaDoNome(d) : null;
+      if (s && !s.porta && semVelocidade !== d) s = E.separarPortaDoNome(semVelocidade);
+      return s && s.porta ? { vizinho: s.nome, portaVizinho: s.porta } : { vizinho: d };
+    }
     var porta = m[2];
     var partes = /^([a-z]+)[-_]?(\d+(?:[\/_]\d+)*)$/i.exec(porta);
     // 100G do Datacom: HE1/1/2 (o nome curto, como o XE2), mesmo escrito he_1_1_2 ou HU1/1/2.

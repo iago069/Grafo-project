@@ -174,3 +174,22 @@ test("página de rack / painel frontal (muitas peças, nenhum cabo) é marcada; 
   assert.equal(n.naoRede, "");
   assert.equal(n.projeto.conexoes.length, 8);
 });
+
+test("porta grudada no nome (\"…_MGMT\"): vira porta do cabo; se o equipamento sem a porta existe, é o mesmo", async () => {
+  const caixa = (id, nome, x) => `<mxCell id="${id}" value="${nome}" style="rounded=1;html=1;" vertex="1" parent="1"><mxGeometry x="${x}" y="0" width="120" height="50" as="geometry"/></mxCell>`;
+  const cabo = (id, a, b) => `<mxCell id="${id}" edge="1" parent="1" source="${a}" target="${b}"><mxGeometry relative="1" as="geometry"/></mxCell>`;
+  const xml = `<mxfile><diagram name="P"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+    ${caixa("sw", "POP-SCR03_DISTR-2", 0)}${caixa("swm", "POP-SCR03_DISTR-2_MGMT", 0).replace('y="0"', 'y="200"')}
+    ${caixa("rb", "RB-GERENCIA-01", 400)}${caixa("olt", "OLT-34_MGMT", 800)}${caixa("core", "CORE-01", 400).replace('y="0"', 'y="300"')}
+    ${cabo("c1", "rb", "swm")}${cabo("c2", "olt", "rb")}${cabo("c3", "sw", "core")}
+  </root></mxGraphModel></diagram></mxfile>`;
+  const [p] = await D.converter(xml);
+  const nomes = simples(p.projeto.equipamentos.map(e => e.nome)).sort();
+  assert.deepEqual(nomes, ["CORE-01", "OLT-34", "POP-SCR03_DISTR-2", "RB-GERENCIA-01"], "o _MGMT some do nome e não sobra equipamento repetido");
+  const id = n => p.projeto.equipamentos.find(e => e.nome === n).id;
+  const c1 = p.projeto.conexoes.find(c => c.de === id("RB-GERENCIA-01") && c.para === id("POP-SCR03_DISTR-2"));
+  assert.equal(c1.chegada, "MGMT");
+  const c2 = p.projeto.conexoes.find(c => c.de === id("OLT-34"));
+  assert.equal(c2.saida, "MGMT");
+  assert.equal(p.projeto.conexoes.length, 3);
+});

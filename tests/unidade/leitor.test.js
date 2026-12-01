@@ -206,3 +206,17 @@ test("portas de 100G (HE) iguais às de 10G (XE): nome curto, 100G, porta do out
   assert.deepEqual(simples(s.cabos).map(c => [c.saida, c._vizinho, c.chegada, c.potencia]), [
     ["HE1/1/5", "POP-ESP01_DISTR-2", "HE1/1/9", "100G"], ["HE1/1/6", "POP-ESP01_DISTR-2", "HE1/1/10", "100G"]]);
 });
+
+test("descrição com a porta de gerência ou do MikroTik no fim: o equipamento fica só com o nome", () => {
+  const texto = [
+    "ten-gigabit-ethernet-1/1/1", "ENLACE_POP-SCR03_DISTR-2_MGMT", "", "UP", "",
+    "ten-gigabit-ethernet-1/1/2", "UPLINK_RB-BORDA-01_sfp-sfpplus1", "", "UP", "",
+    "ten-gigabit-ethernet-1/1/3", "OLT-ZTE-03_gpon-olt_1/1/1", "", "UP"
+  ].join("\n");
+  const cabos = simples(L.ler(texto, "POP-CENTRO").cabos).map(c => [c.saida, c._vizinho, c.chegada]);
+  assert.deepEqual(cabos, [
+    ["XE1/1/1", "POP-SCR03_DISTR-2", "MGMT"],
+    ["XE1/1/2", "RB-BORDA-01", "sfp-sfpplus1"],
+    ["XE1/1/3", "OLT-ZTE-03", "gpon-olt_1/1/1"]
+  ]);
+});

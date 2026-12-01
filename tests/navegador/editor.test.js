@@ -523,3 +523,36 @@ test("versão nova publicada: ao voltar para a aba aparece o aviso com Atualizar
   assert.deepEqual(pagina.erros, []);
   await pagina.context().close();
 });
+
+test("Verificar diagrama: porta no nome (\"…_MGMT\") com Corrigir — junta com o equipamento certo e a porta vai para o cabo", async () => {
+  const projetos = { "POP": {
+    equipamentos: [
+      { id: "sw", nome: "POP-SCR03_DISTR-2", tipo: "Switch" },
+      { id: "swm", nome: "POP-SCR03_DISTR-2_MGMT", tipo: "Switch", ip: "10.9.9.2/24" },
+      { id: "rb", nome: "RB-GERENCIA-01", tipo: "Roteador" },
+      { id: "olt", nome: "OLT-34_MGMT", tipo: "OLT" }
+    ],
+    conexoes: [{ de: "rb", para: "swm", saida: "ether5" }, { de: "olt", para: "rb", chegada: "ether6" }, { de: "sw", para: "rb", saida: "XE1/1/1", chegada: "sfp-sfpplus1" }]
+  } };
+  const pagina = await abrirPagina(navegador, site, { projetos });
+  await esperarDiagrama(pagina);
+  await pagina.click("#btnVerificar");
+  await pagina.waitForSelector("#vfModal:not(.hidden)");
+  assert.match(await pagina.textContent("#vfModal"), /Porta no nome de "POP-SCR03_DISTR-2_MGMT"/);
+  assert.equal(await pagina.locator("#vfModal [data-vf-corrigir]").count(), 2);
+  await pagina.click("#vfModal li:has-text('POP-SCR03_DISTR-2_MGMT') [data-vf-corrigir]");
+  await pagina.click("#vfModal li:has-text('OLT-34_MGMT') [data-vf-corrigir]");
+  assert.equal(await pagina.locator("#vfModal [data-vf-corrigir]").count(), 0);
+  const p = await pagina.evaluate(() => window.GrafoApp.dadosProjeto(window.GrafoApp.projetoAtual()));
+  assert.deepEqual(p.equipamentos.map(e => e.nome).sort(), ["OLT-34", "POP-SCR03_DISTR-2", "RB-GERENCIA-01"]);
+  assert.equal(p.equipamentos.find(e => e.id === "sw").ip, "10.9.9.2/24", "o IP da gerência fica no equipamento");
+  const c = p.conexoes.find(x => x.saida === "ether5");
+  assert.deepEqual([c.para, c.chegada], ["sw", "MGMT"]);
+  assert.equal(p.conexoes.find(x => x.de === "olt").saida, "MGMT");
+  // Desfazer volta como estava.
+  await pagina.keyboard.press("Escape");
+  await pagina.click("#btnDesfazer");
+  await pagina.waitForFunction(() => window.GrafoApp.dadosProjeto(window.GrafoApp.projetoAtual()).equipamentos.length >= 3);
+  assert.deepEqual(pagina.erros, []);
+  await pagina.context().close();
+});

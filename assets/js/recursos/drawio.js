@@ -593,6 +593,42 @@
       .filter(function (c) { return !(pareceporta(texto(c.valor)) && donoDe(c, 1)); })
       .map(function (c) { return { cel: c, texto: linhas(c.valor).join("\n").slice(0, 500) }; });
 
+    // Porta grudada no nome ("POP-X_DISTR-2_MGMT", "RB-BORDA_ether1"): o equipamento fica
+    // só com o nome e a porta vai para a ponta do cabo. Se já existe o equipamento com o
+    // nome sem a porta, é o mesmo: os cabos passam para ele, saindo daquela porta.
+    var E = window.GrafoEsquema;
+    if (E && E.separarPortaDoNome) {
+      var porNome = {};
+      equipamentos.forEach(function (eq) { porNome[String(eq.nome).toLowerCase()] = eq; });
+      var juntados = {};
+      equipamentos.forEach(function (eq) {
+        var s = E.separarPortaDoNome(eq.nome);
+        if (!s.porta) return;
+        var dono = porNome[s.nome.toLowerCase()];
+        var alvo = dono && dono !== eq ? dono : eq;
+        var meus = conexoes.filter(function (c) { return c.de === eq.id || c.para === eq.id; });
+        // Mais de um cabo sem porta naquela ponta: a porta do nome vale para todos? Não dá
+        // para saber — só preenche quando é um cabo (o caso da gerência).
+        var semPorta = meus.filter(function (c) { return c.de === eq.id ? !c.saida : !c.chegada; });
+        meus.forEach(function (c) {
+          if (semPorta.length === 1 && semPorta[0] === c) { if (c.de === eq.id) c.saida = s.porta; else c.chegada = s.porta; }
+          if (c.de === eq.id) c.de = alvo.id;
+          if (c.para === eq.id) c.para = alvo.id;
+        });
+        if (alvo !== eq) {
+          juntados[eq.id] = true;
+          ["ip", "mascara", "gateway", "modelo", "grupo"].forEach(function (k) { if (!alvo[k] && eq[k]) alvo[k] = eq[k]; });
+        } else {
+          eq.nome = s.nome;
+          porNome[s.nome.toLowerCase()] = eq;
+        }
+      });
+      if (Object.keys(juntados).length) {
+        equipamentos = equipamentos.filter(function (eq) { return !juntados[eq.id]; });
+        conexoes = conexoes.filter(function (c) { return c.de !== c.para; });
+      }
+    }
+
     // Escala: o draw.io desenha ícones pequenos; o Grafo, cartões maiores. Afasta os
     // equipamentos (ou aproxima, se o desenho for espaçado demais) até a distância típica
     // entre vizinhos dar uns 230 px: o diagrama abre num zoom em que os nomes dão para ler.

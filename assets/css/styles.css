@@ -3471,6 +3471,7 @@ body::after { animation: none; }
 .vf-erro .vf-selo { color: var(--danger); }
 .vf-aviso .vf-selo { color: #d99a2b; }
 .vf-textos { display: grid; gap: 2px; min-width: 0; }
+.vf-botoes { display: flex; gap: 6px; align-items: center; }
 .vf-textos strong { font-size: 0.86rem; overflow-wrap: anywhere; }
 .vf-textos span { font-size: 0.78rem; color: var(--text-dim); line-height: 1.4; overflow-wrap: anywhere; }
 .vf-vazio { margin: 6px 0; color: var(--text-dim); font-size: 0.86rem; }

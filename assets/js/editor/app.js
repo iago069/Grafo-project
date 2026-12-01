@@ -11157,6 +11157,16 @@
       });
     }
 
+    // Porta grudada no nome ("POP-X_DISTR-2_MGMT"): o MGMT é a porta, não o nome.
+    dados.equipamentos.forEach(function (eq) {
+      var s = Esquema.separarPortaDoNome(eq.nome);
+      if (!s.porta) return;
+      var dono = dados.equipamentos.find(function (o) { return o !== eq && String(o.nome).toLowerCase() === s.nome.toLowerCase(); });
+      problemas.push({ nivel: "aviso", titulo: "Porta no nome de \"" + eq.nome + "\"",
+        detalhe: "\"" + s.porta + "\" é a porta, não parte do nome. Corrigir deixa " + (dono ? "os cabos dele em \"" + dono.nome + "\" (o mesmo equipamento)" : "o nome \"" + s.nome + "\"") + ", saindo da porta " + s.porta + ".",
+        ids: [eq.id], corrigir: eq.id });
+    });
+
     var ordem = { erro: 0, aviso: 1, dica: 2 };
     return problemas.sort(function (a, b) { return ordem[a.nivel] - ordem[b.nivel]; });
   }
@@ -11237,14 +11247,52 @@
     janelaVerificar.corpo.innerHTML = resumo + '<ul class="vf-lista">' + problemas.map(function (p, i) {
       return '<li class="vf-item vf-' + p.nivel + '"><span class="vf-selo">' + NOMES_NIVEL[p.nivel] + '</span>' +
         '<div class="vf-textos"><strong>' + escaparHtml(p.titulo) + '</strong><span>' + escaparHtml(p.detalhe) + '</span></div>' +
-        '<button type="button" class="ghost small" data-vf-ir="' + i + '">Mostrar</button></li>';
+        '<span class="vf-botoes">' + (p.corrigir ? '<button type="button" class="primary small" data-vf-corrigir="' + i + '">Corrigir</button>' : '') +
+        '<button type="button" class="ghost small" data-vf-ir="' + i + '">Mostrar</button></span></li>';
     }).join("") + '</ul>';
   }
   janelaVerificar.corpo.addEventListener("click", function (e) {
     var ir = e.target.closest("[data-vf-ir]");
     if (ir) { var p = problemasMostrados[Number(ir.getAttribute("data-vf-ir"))]; janelaVerificar.fechar(); if (p) setTimeout(function () { irAteProblema(p); }, 160); return; }
+    var corr = e.target.closest("[data-vf-corrigir]");
+    if (corr) {
+      var pc = problemasMostrados[Number(corr.getAttribute("data-vf-corrigir"))];
+      if (pc && pc.corrigir) { var msg = corrigirPortaNoNome(pc.corrigir); if (msg) avisar(msg); }
+      desenharVerificacao();
+      var prox = janelaVerificar.corpo.querySelector("[data-vf-corrigir], [data-vf-ir], [data-vf-refazer]");
+      if (prox) prox.focus();
+      return;
+    }
     if (e.target.closest("[data-vf-refazer]")) desenharVerificacao();
   });
+
+  // "POP-X_DISTR-2_MGMT" → equipamento "POP-X_DISTR-2" e a porta MGMT no cabo (o mesmo
+  // que o importar do draw.io faz). Se "POP-X_DISTR-2" já existe, os cabos passam para ele.
+  function corrigirPortaNoNome(id) {
+    var eq = estado.equipamentos.find(function (e) { return e.id === id; });
+    if (!eq) return "";
+    var s = Esquema.separarPortaDoNome(eq.nome);
+    if (!s.porta) return "";
+    var dono = estado.equipamentos.find(function (o) { return o !== eq && String(o.nome).toLowerCase() === s.nome.toLowerCase(); });
+    var alvo = dono || eq;
+    var meus = estado.conexoes.filter(function (c) { return c.de === eq.id || c.para === eq.id; });
+    var semPorta = meus.filter(function (c) { return c.de === eq.id ? !c.saida : !c.chegada; });
+    meus.forEach(function (c) {
+      if (semPorta.length === 1 && semPorta[0] === c) { if (c.de === eq.id) c.saida = s.porta; else c.chegada = s.porta; }
+      if (c.de === eq.id) c.de = alvo.id;
+      if (c.para === eq.id) c.para = alvo.id;
+    });
+    var antigo = eq.nome;
+    if (dono) {
+      ["ip", "mascara", "gateway", "modelo", "grupo"].forEach(function (k) { if (!dono[k] && eq[k]) dono[k] = eq[k]; });
+      estado.equipamentos = estado.equipamentos.filter(function (e) { return e !== eq; });
+      estado.conexoes = estado.conexoes.filter(function (c) { return c.de !== c.para; });
+    } else {
+      eq.nome = s.nome;
+    }
+    gerar();
+    return dono ? "\"" + antigo + "\" juntado com \"" + dono.nome + "\" (porta " + s.porta + ")." : "\"" + antigo + "\" agora é \"" + s.nome + "\", com a porta " + s.porta + " no cabo.";
+  }
   function abrirVerificador() { desenharVerificacao(); janelaVerificar.abrir(); var b = janelaVerificar.fundo.querySelector("[data-vf-ir], [data-vf-refazer]"); if (b) b.focus(); }
 
   // Selo no botão da barra lateral com erros + avisos, atualizado depois de cada mudança.
