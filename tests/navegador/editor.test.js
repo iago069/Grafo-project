@@ -556,3 +556,31 @@ test("Verificar diagrama: porta no nome (\"…_MGMT\") com Corrigir — junta co
   assert.deepEqual(pagina.erros, []);
   await pagina.context().close();
 });
+
+test("cabo só com VLAN/rede/km (sem tipo nem capacidade) não quebra o desenho: ícones, nomes e etiqueta aparecem", async () => {
+  const projetos = { "Enlaces": {
+    equipamentos: [
+      { id: "a", nome: "DISTRIBUICAO_STJ_121", tipo: "Switch", icone: "./assets/images/equipamentos/SWITCH.png" },
+      { id: "b", nome: "DISTRIBUICAO_ESVE_128", tipo: "Switch", icone: "./assets/images/equipamentos/SWITCH.png" },
+      { id: "c", nome: "DISTRIBUICAO_UHE_IVAI_130", tipo: "Switch", icone: "./assets/images/equipamentos/SWITCH.png" }
+    ],
+    conexoes: [
+      { de: "a", para: "b", saida: "XE4", chegada: "XE1", vlan: "1711", redeVlan: "172.20.7.108/30" },
+      { de: "b", para: "c", saida: "XE2", chegada: "XE1", distanciaKm: 20 },
+      { de: "a", para: "c", saida: "XE5", chegada: "XE2", tipo: "Fibra", potencia: "10G", vlan: "1704" }
+    ]
+  } };
+  const pagina = await abrirPagina(navegador, site, { projetos });
+  await esperarDiagrama(pagina);
+  await pagina.waitForFunction(() => document.querySelectorAll("#canvas > svg g.node image[data-equip-img]").length === 3, null, { timeout: 10000 });
+  assert.doesNotMatch(await pagina.evaluate(() => document.getElementById("erro").innerText), /Não foi possível desenhar/);
+  assert.match(await pagina.textContent("#canvas"), /1711/);
+  // A etiqueta da VLAN continua visível (antes o código a tomava pelo nome do cabo).
+  assert.ok(await pagina.evaluate(() => [...document.querySelectorAll("#canvas g.cabo-etiqueta text")].some(t => /1711/.test(t.textContent) && t.style.display !== "none")));
+  await pagina.click("#btnOrganizarMenu").catch(() => {});
+  await pagina.evaluate(() => document.getElementById("btnOrganizarDiagrama").click());
+  await pagina.waitForTimeout(500);
+  assert.doesNotMatch(await pagina.evaluate(() => document.getElementById("erro").innerText), /Não foi possível desenhar/);
+  assert.deepEqual(pagina.erros, []);
+  await pagina.context().close();
+});

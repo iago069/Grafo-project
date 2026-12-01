@@ -1134,10 +1134,36 @@
       blocos.push(bl);
     }
 
-    // A parte principal primeiro; as soltas vão em prateleiras ao lado/abaixo.
-    blocos.sort(function (a, b) { return b.w * b.h - a.w * a.h; });
+    // A parte principal primeiro; as outras partes grandes em prateleiras ao lado/abaixo.
+    // As pequenas (equipamento sem cabo, dupla solta) não ficam flutuando nos vãos entre
+    // as grandes: vão numa grade arrumada embaixo de tudo, as duplas e depois os
+    // sozinhos, em ordem de nome.
+    var grandes = blocos.filter(function (bl) { return bl.ids.length >= 3; });
+    var pequenos = blocos.filter(function (bl) { return bl.ids.length < 3; });
+    if (!grandes.length) { grandes = pequenos; pequenos = []; }
+    grandes.sort(function (a, b) { return b.w * b.h - a.w * a.h; });
     var pagina = tamanhoPaginaMm();
-    var total = blocos.length > 1 ? empacotarEmPrateleiras(blocos, pagina.w / pagina.h, ENTRE_PARTES) : (blocos[0].x = 0, blocos[0].y = 0, { w: blocos[0].w, h: blocos[0].h });
+    var total = grandes.length > 1 ? empacotarEmPrateleiras(grandes, pagina.w / pagina.h, ENTRE_PARTES) : (grandes[0].x = 0, grandes[0].y = 0, { w: grandes[0].w, h: grandes[0].h });
+    if (pequenos.length) {
+      var nomeDoBloco = function (bl) { return String(estado.equipamentos[ordem[bl.ids[0]]].nome || ""); };
+      var yGrade = total.h + ENTRE_PARTES * 1.5, larguraGrade = total.w;
+      [pequenos.filter(function (bl) { return bl.ids.length === 2; }), pequenos.filter(function (bl) { return bl.ids.length === 1; })].forEach(function (lista) {
+        if (!lista.length) return;
+        lista.sort(function (a, b) { return nomeDoBloco(a).localeCompare(nomeDoBloco(b), "pt-BR", { numeric: true }); });
+        var celW = Math.max.apply(null, lista.map(function (bl) { return bl.w; })) + ENTRE_PARTES * 0.6;
+        var celH = Math.max.apply(null, lista.map(function (bl) { return bl.h; })) + ENTRE_PARTES * 0.6;
+        var colunas = Math.max(1, Math.min(lista.length, Math.floor((Math.max(total.w, celW * 4) + ENTRE_PARTES * 0.6) / celW)));
+        var deslocX = Math.max(0, (total.w - colunas * celW) / 2);
+        lista.forEach(function (bl, i) {
+          bl.x = deslocX + (i % colunas) * celW + (celW - bl.w) / 2;
+          bl.y = yGrade + Math.floor(i / colunas) * celH + (celH - bl.h) / 2;
+        });
+        yGrade += Math.ceil(lista.length / colunas) * celH + ENTRE_PARTES * 0.5;
+        larguraGrade = Math.max(larguraGrade, colunas * celW);
+      });
+      total = { w: larguraGrade, h: yGrade };
+    }
+    blocos = grandes.concat(pequenos);
     var origemX = somaX / n - total.w / 2, origemY = somaY / n - total.h / 2;
     blocos.forEach(function (bl) {
       bl.ids.forEach(function (id) {

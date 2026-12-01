@@ -236,8 +236,18 @@
   // paralelos e próximos é o único lugar livre, e os nomes vizinhos se alternam
   // ao longo do trecho. Os trechos do próprio cabo (dono === indice) não contam.
   // A caixa escolhida entra em "ocupados". Sem lugar livre: o que menos encosta.
+  // Rótulo do cabo (o texto do Graphviz): o primeiro <text> que não é de uma
+  // etiqueta extra (VLAN/rede/km em g.cabo-etiqueta, número em text.cabo-num).
+  // querySelector("text") sozinho pegava o da etiqueta quando o cabo não tinha nome,
+  // e o insertBefore com ele quebrava o desenho inteiro.
+  function textoDoCabo(aresta) {
+    var textos = aresta ? aresta.querySelectorAll("text") : [];
+    for (var i = 0; i < textos.length; i++) if (!textos[i].closest(".cabo-extra")) return textos[i];
+    return null;
+  }
+
   function posicionarRotuloDaAresta(aresta, pontos, ocupados, indice) {
-    var texto = aresta.querySelector("text");
+    var texto = textoDoCabo(aresta);
     if (!texto) return;
     var trechos = [];
     for (var i = 1; i < pontos.length; i++) {
@@ -446,7 +456,7 @@
     // Rótulos por último: desviam dos equipamentos, de todos os cabos e dos outros rótulos
     // (os dos cabos parados ficam onde estão e só ocupam o lugar deles).
     fixas.forEach(function (rota) {
-      var t = rota.aresta.querySelector("text"), c = t && t.__caixaTexto;
+      var t = textoDoCabo(rota.aresta), c = t && t.__caixaTexto;
       if (c && t.style.display !== "none") rotulos.push({ x1: c.x - 18, y1: c.y - 4, x2: c.x + c.width + 8, y2: c.y + c.height + 4 });
     });
     rotas.concat(fixas).forEach(function (rota) {
@@ -457,7 +467,7 @@
       }
     });
     rotas.forEach(function (rota) {
-      var texto = rota.aresta.querySelector("text");
+      var texto = textoDoCabo(rota.aresta);
       if (texto && texto.style.display === "none" && !texto.hasAttribute("data-sem-espaco")) return; // membro de LAG
       posicionarRotuloDaAresta(rota.aresta, rotasDesenhadas[rota.indice] || rota.pts, rotulos, rota.indice);
     });
@@ -505,7 +515,7 @@
       g.sort(function (a, b) { return compararPortas(a.conexao.saida || "", b.conexao.saida || ""); });
       var lider = g[0], L = lider.pts;
       g.slice(1).forEach(function (rota) {
-        var t0 = rota.aresta.querySelector("text:not(.cabo-extra)");
+        var t0 = textoDoCabo(rota.aresta);
         if (t0) t0.style.display = "none";
         // Cada porta segue no seu próprio caminho, lado a lado (nunca um cabo por cima do outro).
         rota.aresta.querySelectorAll(".cabo-etiqueta").forEach(function (e) { e.remove(); });

@@ -36,7 +36,10 @@
     grossuraMin: 1,
     grossuraMax: 10,
     coordenada: 20000,
-    canvas: { minX: -4200, maxX: 4200, minY: -3200, maxY: 3200 },
+    // Quanto o equipamento pode sair do lugar que o Graphviz daria a ele (deslocamento).
+    // Folgado: num diagrama grande (100 equipamentos) o Organizar leva os soltos para
+    // longe do ponto do Graphviz, e com ±3200 eles ficavam presos no meio do desenho.
+    canvas: { minX: -20000, maxX: 20000, minY: -20000, maxY: 20000 },
     // Documentos (procedimentos e arquivos anexados)
     documentos: 300,
     textoDocumento: 20000,

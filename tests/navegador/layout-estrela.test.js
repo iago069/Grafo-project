@@ -118,3 +118,28 @@ test("Estrela com muitas pontas: colunas em zigue-zague, metade da altura e sem 
   assert.deepEqual(pagina.erros, []);
   await pagina.context().close();
 });
+
+test("Organizar num diagrama grande: equipamentos sem cabo numa fileira embaixo, em ordem de nome (não presos no meio)", async () => {
+  // Núcleo com 40 equipamentos em volta (diagrama alto) e 6 soltos.
+  const equipamentos = [{ id: "core", nome: "CORE", tipo: "Switch" }];
+  const conexoes = [];
+  for (let i = 1; i <= 40; i++) {
+    equipamentos.push({ id: "p" + i, nome: "POP-" + String(i).padStart(2, "0"), tipo: "Switch" });
+    conexoes.push({ de: "core", para: "p" + i, saida: "xe-0/0/" + i, chegada: "XE1/1/1" });
+  }
+  ["SOLTO-F", "SOLTO-B", "SOLTO-E", "SOLTO-A", "SOLTO-D", "SOLTO-C"].forEach(n => equipamentos.push({ id: n.toLowerCase(), nome: n, tipo: "Switch" }));
+  const pagina = await abrirPagina(navegador, site, { projetos: { "Grande": { equipamentos, conexoes } }, viewport: { width: 1400, height: 900 } });
+  await esperarDiagrama(pagina);
+  await pagina.evaluate(() => document.getElementById("btnOrganizarDiagrama").click());
+  await pagina.waitForTimeout(800);
+  const p = await posicoes(pagina);
+  const soltos = ["solto-a", "solto-b", "solto-c", "solto-d", "solto-e", "solto-f"];
+  const embaixoDoResto = Math.max(...Object.keys(p).filter(id => !id.startsWith("solto")).map(id => p[id].y));
+  soltos.forEach(id => assert.ok(p[id].y > embaixoDoResto, id + " fica embaixo de tudo: " + p[id].y + " > " + embaixoDoResto));
+  const ys = soltos.map(id => Math.round(p[id].y));
+  assert.equal(new Set(ys).size, 1, "todos na mesma linha: " + ys);
+  const xs = soltos.map(id => p[id].x);
+  assert.deepEqual(xs.slice().sort((a, b) => a - b), xs, "em ordem de nome, da esquerda para a direita");
+  assert.deepEqual(pagina.erros, []);
+  await pagina.context().close();
+});

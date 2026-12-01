@@ -1308,7 +1308,7 @@
 
   // Troca o texto do Graphviz pelo rótulo curto; o texto completo vira dica.
   function prepararRotuloCurto(aresta, c) {
-    var texto = aresta.querySelector("text");
+    var texto = textoDoCabo(aresta);
     if (!texto) return;
     var completo = [c.tipo, c.potencia].filter(Boolean).join(" · ");
     // Só mexe no que mudou: no arraste isto roda a cada quadro, e reescrever o
@@ -1328,7 +1328,7 @@
     var selos = aresta.querySelectorAll(".selo-cabo");
     for (var i = 1; i < selos.length; i++) selos[i].remove();
     var selo = selos[0] || null;
-    var texto = aresta.querySelector("text");
+    var texto = textoDoCabo(aresta);
     var b = null;
     if (texto && texto.style.display !== "none" && texto.textContent.trim()) {
       // Medida guardada por posicionarRotuloDaAresta (mesma posição): não mede de novo.
@@ -1345,7 +1345,7 @@
     }
     definirAttrs(selo.firstChild, { x: arred(b.x - 16), y: arred(b.y - 3), width: arred(b.width + 22), height: arred(b.height + 6), rx: arred((b.height + 6) / 2), stroke: cor });
     definirAttrs(selo.lastChild, { cx: arred(b.x - 8), cy: arred(b.y + b.height / 2) });
-    if (selo.nextSibling !== texto) aresta.insertBefore(selo, texto);
+    if (selo.nextSibling !== texto) texto.parentNode.insertBefore(selo, texto);
     definirAttrs(texto, { fill: "#14212B", "font-weight": "700" });
   }
 

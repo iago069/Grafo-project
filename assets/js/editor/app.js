@@ -1163,8 +1163,18 @@
   // paralelos e próximos é o único lugar livre, e os nomes vizinhos se alternam
   // ao longo do trecho. Os trechos do próprio cabo (dono === indice) não contam.
   // A caixa escolhida entra em "ocupados". Sem lugar livre: o que menos encosta.
+  // Rótulo do cabo (o texto do Graphviz): o primeiro <text> que não é de uma
+  // etiqueta extra (VLAN/rede/km em g.cabo-etiqueta, número em text.cabo-num).
+  // querySelector("text") sozinho pegava o da etiqueta quando o cabo não tinha nome,
+  // e o insertBefore com ele quebrava o desenho inteiro.
+  function textoDoCabo(aresta) {
+    var textos = aresta ? aresta.querySelectorAll("text") : [];
+    for (var i = 0; i < textos.length; i++) if (!textos[i].closest(".cabo-extra")) return textos[i];
+    return null;
+  }
+
   function posicionarRotuloDaAresta(aresta, pontos, ocupados, indice) {
-    var texto = aresta.querySelector("text");
+    var texto = textoDoCabo(aresta);
     if (!texto) return;
     var trechos = [];
     for (var i = 1; i < pontos.length; i++) {
@@ -1373,7 +1383,7 @@
     // Rótulos por último: desviam dos equipamentos, de todos os cabos e dos outros rótulos
     // (os dos cabos parados ficam onde estão e só ocupam o lugar deles).
     fixas.forEach(function (rota) {
-      var t = rota.aresta.querySelector("text"), c = t && t.__caixaTexto;
+      var t = textoDoCabo(rota.aresta), c = t && t.__caixaTexto;
       if (c && t.style.display !== "none") rotulos.push({ x1: c.x - 18, y1: c.y - 4, x2: c.x + c.width + 8, y2: c.y + c.height + 4 });
     });
     rotas.concat(fixas).forEach(function (rota) {
@@ -1384,7 +1394,7 @@
       }
     });
     rotas.forEach(function (rota) {
-      var texto = rota.aresta.querySelector("text");
+      var texto = textoDoCabo(rota.aresta);
       if (texto && texto.style.display === "none" && !texto.hasAttribute("data-sem-espaco")) return; // membro de LAG
       posicionarRotuloDaAresta(rota.aresta, rotasDesenhadas[rota.indice] || rota.pts, rotulos, rota.indice);
     });
@@ -1432,7 +1442,7 @@
       g.sort(function (a, b) { return compararPortas(a.conexao.saida || "", b.conexao.saida || ""); });
       var lider = g[0], L = lider.pts;
       g.slice(1).forEach(function (rota) {
-        var t0 = rota.aresta.querySelector("text:not(.cabo-extra)");
+        var t0 = textoDoCabo(rota.aresta);
         if (t0) t0.style.display = "none";
         // Cada porta segue no seu próprio caminho, lado a lado (nunca um cabo por cima do outro).
         rota.aresta.querySelectorAll(".cabo-etiqueta").forEach(function (e) { e.remove(); });
@@ -6455,7 +6465,7 @@
 
   // Troca o texto do Graphviz pelo rótulo curto; o texto completo vira dica.
   function prepararRotuloCurto(aresta, c) {
-    var texto = aresta.querySelector("text");
+    var texto = textoDoCabo(aresta);
     if (!texto) return;
     var completo = [c.tipo, c.potencia].filter(Boolean).join(" · ");
     // Só mexe no que mudou: no arraste isto roda a cada quadro, e reescrever o
@@ -6475,7 +6485,7 @@
     var selos = aresta.querySelectorAll(".selo-cabo");
     for (var i = 1; i < selos.length; i++) selos[i].remove();
     var selo = selos[0] || null;
-    var texto = aresta.querySelector("text");
+    var texto = textoDoCabo(aresta);
     var b = null;
     if (texto && texto.style.display !== "none" && texto.textContent.trim()) {
       // Medida guardada por posicionarRotuloDaAresta (mesma posição): não mede de novo.
@@ -6492,7 +6502,7 @@
     }
     definirAttrs(selo.firstChild, { x: arred(b.x - 16), y: arred(b.y - 3), width: arred(b.width + 22), height: arred(b.height + 6), rx: arred((b.height + 6) / 2), stroke: cor });
     definirAttrs(selo.lastChild, { cx: arred(b.x - 8), cy: arred(b.y + b.height / 2) });
-    if (selo.nextSibling !== texto) aresta.insertBefore(selo, texto);
+    if (selo.nextSibling !== texto) texto.parentNode.insertBefore(selo, texto);
     definirAttrs(texto, { fill: "#14212B", "font-weight": "700" });
   }
 
@@ -7641,10 +7651,36 @@
       blocos.push(bl);
     }
 
-    // A parte principal primeiro; as soltas vão em prateleiras ao lado/abaixo.
-    blocos.sort(function (a, b) { return b.w * b.h - a.w * a.h; });
+    // A parte principal primeiro; as outras partes grandes em prateleiras ao lado/abaixo.
+    // As pequenas (equipamento sem cabo, dupla solta) não ficam flutuando nos vãos entre
+    // as grandes: vão numa grade arrumada embaixo de tudo, as duplas e depois os
+    // sozinhos, em ordem de nome.
+    var grandes = blocos.filter(function (bl) { return bl.ids.length >= 3; });
+    var pequenos = blocos.filter(function (bl) { return bl.ids.length < 3; });
+    if (!grandes.length) { grandes = pequenos; pequenos = []; }
+    grandes.sort(function (a, b) { return b.w * b.h - a.w * a.h; });
     var pagina = tamanhoPaginaMm();
-    var total = blocos.length > 1 ? empacotarEmPrateleiras(blocos, pagina.w / pagina.h, ENTRE_PARTES) : (blocos[0].x = 0, blocos[0].y = 0, { w: blocos[0].w, h: blocos[0].h });
+    var total = grandes.length > 1 ? empacotarEmPrateleiras(grandes, pagina.w / pagina.h, ENTRE_PARTES) : (grandes[0].x = 0, grandes[0].y = 0, { w: grandes[0].w, h: grandes[0].h });
+    if (pequenos.length) {
+      var nomeDoBloco = function (bl) { return String(estado.equipamentos[ordem[bl.ids[0]]].nome || ""); };
+      var yGrade = total.h + ENTRE_PARTES * 1.5, larguraGrade = total.w;
+      [pequenos.filter(function (bl) { return bl.ids.length === 2; }), pequenos.filter(function (bl) { return bl.ids.length === 1; })].forEach(function (lista) {
+        if (!lista.length) return;
+        lista.sort(function (a, b) { return nomeDoBloco(a).localeCompare(nomeDoBloco(b), "pt-BR", { numeric: true }); });
+        var celW = Math.max.apply(null, lista.map(function (bl) { return bl.w; })) + ENTRE_PARTES * 0.6;
+        var celH = Math.max.apply(null, lista.map(function (bl) { return bl.h; })) + ENTRE_PARTES * 0.6;
+        var colunas = Math.max(1, Math.min(lista.length, Math.floor((Math.max(total.w, celW * 4) + ENTRE_PARTES * 0.6) / celW)));
+        var deslocX = Math.max(0, (total.w - colunas * celW) / 2);
+        lista.forEach(function (bl, i) {
+          bl.x = deslocX + (i % colunas) * celW + (celW - bl.w) / 2;
+          bl.y = yGrade + Math.floor(i / colunas) * celH + (celH - bl.h) / 2;
+        });
+        yGrade += Math.ceil(lista.length / colunas) * celH + ENTRE_PARTES * 0.5;
+        larguraGrade = Math.max(larguraGrade, colunas * celW);
+      });
+      total = { w: larguraGrade, h: yGrade };
+    }
+    blocos = grandes.concat(pequenos);
     var origemX = somaX / n - total.w / 2, origemY = somaY / n - total.h / 2;
     blocos.forEach(function (bl) {
       bl.ids.forEach(function (id) {
