@@ -23,7 +23,7 @@
     return "data:" + m[1] + "," + corpo;
   }
 
-  async function montarArquivoDrawio() {
+  async function montarDiagramaDrawio(idDiagrama) {
     var eqs = estado.equipamentos.slice();
     var brutos = {}, semPosicao = 0;
     eqs.forEach(function (eq) {
@@ -53,13 +53,35 @@
     var cels = [], celsCabos = [], idDe = {};
     eqs.forEach(function (eq, i) { idDe[eq.id] = "eq-" + (i + 1); });
 
+    // Por qual lado do ícone cada cabo sai e chega (o que dá de frente para o outro).
+    function ladosDoCabo(c) {
+      var a = centros[c.de], b = centros[c.para], dx = b.x - a.x, dy = b.y - a.y;
+      var horizontal = Math.abs(dx) >= Math.abs(dy) * 0.6;
+      var ladoA = horizontal ? (dx > 0 ? "R" : "L") : (dy > 0 ? "B" : "T");
+      return { horizontal: horizontal, a: ladoA, b: { R: "L", L: "R", B: "T", T: "B" }[ladoA] };
+    }
+    function caboDesenhavel(c) { return idDe[c.de] && idDe[c.para] && c.de !== c.para; }
+    // Equipamento com muitos cabos no mesmo lado ganha um ícone maior: os pontos de
+    // chegada ficam a uns 14 px um do outro, em vez de espremidos.
+    var porLado = {}, tamanho = {};
+    estado.conexoes.forEach(function (c) {
+      if (!caboDesenhavel(c)) return;
+      var l = ladosDoCabo(c);
+      porLado[c.de + "|" + l.a] = (porLado[c.de + "|" + l.a] || 0) + 1;
+      porLado[c.para + "|" + l.b] = (porLado[c.para + "|" + l.b] || 0) + 1;
+    });
+    eqs.forEach(function (eq) {
+      var n = Math.max.apply(null, ["L", "R", "T", "B"].map(function (l) { return porLado[eq.id + "|" + l] || 0; }));
+      tamanho[eq.id] = Math.min(160, Math.max(ICONE_DRAWIO, Math.ceil(17.5 * (n - 1))));
+    });
+
     // Grupos primeiro (ficam por trás): área tracejada com o nome em cima.
     var grupos = {};
-    eqs.forEach(function (eq) { if (eq.grupo) (grupos[eq.grupo] = grupos[eq.grupo] || []).push(centros[eq.id]); });
+    eqs.forEach(function (eq) { if (eq.grupo) (grupos[eq.grupo] = grupos[eq.grupo] || []).push({ x: centros[eq.id].x, y: centros[eq.id].y, t: tamanho[eq.id] / 2 }); });
     Object.keys(grupos).forEach(function (nome, i) {
-      var ps = grupos[nome], xs = ps.map(function (p) { return p.x; }), ys = ps.map(function (p) { return p.y; });
-      var gx1 = Math.min.apply(null, xs) - 75, gx2 = Math.max.apply(null, xs) + 75;
-      var gy1 = Math.min.apply(null, ys) - 75, gy2 = Math.max.apply(null, ys) + 115;
+      var ps = grupos[nome];
+      var gx1 = Math.min.apply(null, ps.map(function (p) { return p.x - p.t; })) - 43, gx2 = Math.max.apply(null, ps.map(function (p) { return p.x + p.t; })) + 43;
+      var gy1 = Math.min.apply(null, ps.map(function (p) { return p.y - p.t; })) - 43, gy2 = Math.max.apply(null, ps.map(function (p) { return p.y + p.t; })) + 83;
       cels.push('<mxCell id="grupo-' + (i + 1) + '" value="' + escaparXml(escaparHtmlDrawio(nome)) + '" style="rounded=1;arcSize=4;dashed=1;fillColor=#F4F8FB;strokeColor=#8FA6B8;fontColor=#34495A;fontStyle=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;html=1;" vertex="1" parent="1">' +
         '<mxGeometry x="' + px(gx1) + '" y="' + py(gy1) + '" width="' + Math.round(gx2 - gx1) + '" height="' + Math.round(gy2 - gy1) + '" as="geometry"/></mxCell>');
     });
@@ -78,7 +100,7 @@
       if (mascara && !prefixo) linhasTxt.push(escaparHtmlDrawio(mascara));
       if (eq.gateway) linhasTxt.push("GW: " + escaparHtmlDrawio(eq.gateway));
       var imagem = imagemParaEstiloDrawio(imagens[i]);
-      var c = centros[eq.id], lado = ICONE_DRAWIO;
+      var c = centros[eq.id], lado = tamanho[eq.id];
       var estilo = imagem
         ? "shape=image;html=1;image=" + imagem + ";imageAspect=1;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;labelBackgroundColor=default;fontSize=11;fontColor=#16323D;whiteSpace=wrap;labelWidth=170;"
         : "rounded=1;whiteSpace=wrap;labelWidth=170;html=1;fillColor=#E8F1F8;strokeColor=#1F5F8B;verticalLabelPosition=bottom;verticalAlign=top;labelBackgroundColor=default;fontSize=11;fontColor=#16323D;";
@@ -99,14 +121,11 @@
     // outro equipamento), num ponto só dele — vários cabos no mesmo lado se espalham,
     // na ordem da posição do outro equipamento, para não se cruzarem. A dobra de cada
     // cabo é escolhida para não correr por cima de outro cabo.
-    var meioLado = ICONE_DRAWIO / 2, lados = {}, rotas = [];
+    var lados = {}, rotas = [];
     estado.conexoes.forEach(function (c, i) {
-      if (!idDe[c.de] || !idDe[c.para] || c.de === c.para) return;
-      var a = centros[c.de], b = centros[c.para], dx = b.x - a.x, dy = b.y - a.y;
-      var horizontal = Math.abs(dx) >= Math.abs(dy) * 0.6;
-      var ladoA = horizontal ? (dx > 0 ? "R" : "L") : (dy > 0 ? "B" : "T");
-      var ladoB = { R: "L", L: "R", B: "T", T: "B" }[ladoA];
-      var r = { i: i, horizontal: horizontal, pontas: [{ eq: c.de, lado: ladoA, outro: b }, { eq: c.para, lado: ladoB, outro: a }] };
+      if (!caboDesenhavel(c)) return;
+      var l = ladosDoCabo(c);
+      var r = { i: i, horizontal: l.horizontal, pontas: [{ eq: c.de, lado: l.a, outro: centros[c.para] }, { eq: c.para, lado: l.b, outro: centros[c.de] }] };
       r.pontas.forEach(function (p) { var k = p.eq + "|" + p.lado; (lados[k] = lados[k] || []).push({ r: r, p: p }); });
       rotas[i] = r;
     });
@@ -114,23 +133,24 @@
       var lista = lados[k], vertical = /\|[LR]$/.test(k);
       lista.sort(function (u, v) { return (vertical ? u.p.outro.y - v.p.outro.y : u.p.outro.x - v.p.outro.x) || u.r.i - v.r.i; });
       lista.forEach(function (item, n) {
-        var f = lista.length === 1 ? 0.5 : 0.2 + 0.6 * n / (lista.length - 1);
-        var c = centros[item.p.eq], l = item.p.lado;
+        var margem = lista.length >= 4 ? 0.1 : 0.2;
+        var f = lista.length === 1 ? 0.5 : margem + (1 - 2 * margem) * n / (lista.length - 1);
+        var c = centros[item.p.eq], l = item.p.lado, t = tamanho[item.p.eq];
         item.p.f = Math.round(f * 1000) / 1000;
         item.p.rx = l === "L" ? 0 : l === "R" ? 1 : item.p.f;
         item.p.ry = l === "T" ? 0 : l === "B" ? 1 : item.p.f;
-        item.p.x = c.x - meioLado + item.p.rx * ICONE_DRAWIO;
-        item.p.y = c.y - meioLado + item.p.ry * ICONE_DRAWIO;
+        item.p.x = c.x - t / 2 + item.p.rx * t;
+        item.p.y = c.y - t / 2 + item.p.ry * t;
       });
     });
     // Ponta sozinha no lado: alinha com a outra ponta quando dá, e o cabo sai reto.
     rotas.forEach(function (r) {
       if (!r) return;
       [0, 1].forEach(function (k) {
-        var p = r.pontas[k], q = r.pontas[1 - k], c = centros[p.eq];
+        var p = r.pontas[k], q = r.pontas[1 - k], c = centros[p.eq], t = tamanho[p.eq];
         if (lados[p.eq + "|" + p.lado].length !== 1) return;
-        if (r.horizontal && Math.abs(q.y - c.y) <= meioLado * 0.8) { p.y = q.y; p.ry = Math.round((q.y - c.y + meioLado) / ICONE_DRAWIO * 1000) / 1000; }
-        if (!r.horizontal && Math.abs(q.x - c.x) <= meioLado * 0.8) { p.x = q.x; p.rx = Math.round((q.x - c.x + meioLado) / ICONE_DRAWIO * 1000) / 1000; }
+        if (r.horizontal && Math.abs(q.y - c.y) <= t * 0.4) { p.y = q.y; p.ry = Math.round((q.y - c.y + t / 2) / t * 1000) / 1000; }
+        if (!r.horizontal && Math.abs(q.x - c.x) <= t * 0.4) { p.x = q.x; p.rx = Math.round((q.x - c.x + t / 2) / t * 1000) / 1000; }
       });
     });
     // Onde dobrar: no lado do equipamento com mais cabos (o "centro"), quem percorre mais
@@ -227,10 +247,46 @@
     // Cabos por baixo dos equipamentos: o nome (com fundo) fica por cima da linha que passa.
     Array.prototype.splice.apply(cels, [fimDosGrupos, 0].concat(celsCabos));
 
-    return '<mxfile host="Grafo" type="device">\n  <diagram name="' + escaparXml(projetoAtual) + '" id="grafo">\n' +
+    return '  <diagram name="' + escaparXml(projetoAtual) + '" id="' + escaparXml(idDiagrama || "grafo") + '">\n' +
       '    <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" math="0" shadow="0">\n' +
       '      <root>\n        <mxCell id="0"/>\n        <mxCell id="1" parent="0"/>\n        ' + cels.join("\n        ") +
-      '\n      </root>\n    </mxGraphModel>\n  </diagram>\n</mxfile>\n';
+      '\n      </root>\n    </mxGraphModel>\n  </diagram>\n';
+  }
+  function arquivoDrawio(diagramas) { return '<mxfile host="Grafo" type="device">\n' + diagramas.join("") + '</mxfile>\n'; }
+  async function montarArquivoDrawio() { return arquivoDrawio([await montarDiagramaDrawio("grafo")]); }
+
+  // Todos os projetos num arquivo só, uma aba (página) do draw.io por projeto. Cada
+  // projeto é aberto por um instante para sair com o mesmo desenho da tela (posições,
+  // cores automáticas); no fim volta ao projeto que estava aberto, com o desfazer dele.
+  async function exportarDrawioTodos() {
+    var nomes = Object.keys(projetos).filter(function (n) {
+      var p = projetos[n];
+      return p && ((p.equipamentos || []).length || (p.anotacoes || []).length);
+    });
+    if (!nomes.length) { avisar("Nenhum projeto com equipamentos para exportar."); return; }
+    var original = projetoAtual;
+    var guardado = { desfazer: historicoDesfazer, refazer: historicoRefazer, ultimo: ultimoEstadoHistorico };
+    avisar("Exportando " + nomes.length + " projetos para o draw.io…");
+    var diagramas = [];
+    try {
+      for (var i = 0; i < nomes.length; i++) {
+        if (projetoAtual !== nomes[i]) abrirProjeto(nomes[i]);
+        diagramas.push(await montarDiagramaDrawio("grafo-" + (i + 1)));
+      }
+    } catch (erro) {
+      mostrarErro("Não foi possível exportar para o draw.io: " + ((erro && erro.message) || erro));
+      diagramas = null;
+    }
+    if (projetoAtual !== original && projetos[original]) {
+      abrirProjeto(original);
+      historicoDesfazer = guardado.desfazer; historicoRefazer = guardado.refazer; ultimoEstadoHistorico = guardado.ultimo;
+      if (typeof atualizarBotoesHistorico === "function") atualizarBotoesHistorico();
+    }
+    if (!diagramas) return;
+    var data = new Date(), dia = data.getFullYear() + "-" + String(data.getMonth() + 1).padStart(2, "0") + "-" + String(data.getDate()).padStart(2, "0");
+    var nome = "Grafo - " + nomes.length + " projetos - " + dia + ".drawio";
+    baixarBlob(new Blob([arquivoDrawio(diagramas)], { type: "application/vnd.jgraph.mxfile" }), nome);
+    avisar(nomes.length + " projetos exportados para o draw.io (uma página por projeto): " + nome + ".");
   }
 
   async function exportarDrawio() {
@@ -245,3 +301,4 @@
     }
   }
   document.getElementById("btnExportarDrawio").addEventListener("click", exportarDrawio);
+  document.getElementById("btnExportarDrawioTodos").addEventListener("click", exportarDrawioTodos);

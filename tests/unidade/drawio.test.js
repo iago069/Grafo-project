@@ -161,3 +161,16 @@ test("ícone sem texto + caixa de texto encostada + caixinhas de porta: nome, IP
   const v = E.validarProjeto(p, "estrito");
   assert.ok(v.ok, JSON.stringify(v.erros));
 });
+
+test("página de rack / painel frontal (muitas peças, nenhum cabo) é marcada; diagrama de rede não", async () => {
+  const peca = (i) => `<mxCell id="u${i}" value="U${i} PATCH PANEL" style="rounded=0;html=1;" vertex="1" parent="1"><mxGeometry x="0" y="${i * 30}" width="300" height="25" as="geometry"/></mxCell>`;
+  const rack = `<mxfile><diagram name="RACK FRENTE"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>${Array.from({ length: 12 }, (_, i) => peca(i)).join("")}</root></mxGraphModel></diagram></mxfile>`;
+  const [r] = await D.converter(rack);
+  assert.match(r.naoRede, /12 peças e nenhum cabo/);
+  const sw = (i) => `<mxCell id="s${i}" value="SW-${i}" style="rounded=1;html=1;" vertex="1" parent="1"><mxGeometry x="${i * 200}" y="0" width="80" height="40" as="geometry"/></mxCell>`;
+  const cabo = (i) => `<mxCell id="c${i}" edge="1" parent="1" source="s${i}" target="s${i + 1}"><mxGeometry relative="1" as="geometry"/></mxCell>`;
+  const rede = `<mxfile><diagram name="Rede"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>${Array.from({ length: 9 }, (_, i) => sw(i)).join("")}${Array.from({ length: 8 }, (_, i) => cabo(i)).join("")}</root></mxGraphModel></diagram></mxfile>`;
+  const [n] = await D.converter(rede);
+  assert.equal(n.naoRede, "");
+  assert.equal(n.projeto.conexoes.length, 8);
+});

@@ -647,25 +647,116 @@
     var base = arquivo.name.replace(/(\.drawio)?\.(drawio|xml|svg|png)$/i, "");
     window.GrafoDrawio.converter(bytes).then(function (paginasLidas) {
       if (!paginasLidas.length) { mostrarErro('Não achei equipamentos em "' + arquivo.name + '".'); return; }
-      var criados = [], resumoTotal = { equipamentos: 0, cabos: 0, notas: 0 }, avisos = [];
-      paginasLidas.forEach(function (p) {
-        var sugerido = paginasLidas.length > 1 ? base + " - " + p.pagina : base;
-        var nome = criarProjetoImportado(p.projeto, sugerido, '"' + arquivo.name + '"' + (paginasLidas.length > 1 ? " (página " + p.pagina + ")" : ""), false);
-        if (!nome) return;
-        criados.push(nome);
-        resumoTotal.equipamentos += p.resumo.equipamentos; resumoTotal.cabos += p.resumo.cabos; resumoTotal.notas += p.resumo.notas;
-        p.avisos.forEach(function (a) { avisos.push((paginasLidas.length > 1 ? p.pagina + ": " : "") + a); });
-      });
-      if (!criados.length) return;
-      abrirProjeto(criados[0]);
-      salvarLocal();
-      mostrarAvisosPendentes();
-      var resumo = resumoTotal.equipamentos + " equipamentos, " + resumoTotal.cabos + " cabos" + (resumoTotal.notas ? " e " + resumoTotal.notas + " notas" : "");
-      avisar((criados.length > 1 ? criados.length + " páginas do draw.io importadas (" : "Diagrama do draw.io importado como \"" + criados[0] + "\" (") + resumo + ").");
-      if (avisos.length) mostrarErro('Importado "' + arquivo.name + '" do draw.io, com observações:', avisos.map(function (a) { return { onde: "draw.io", mensagem: a }; }), { aviso: true });
+      // O nome do projeto leva a página quando o arquivo tem várias (mesmo que alguma seja pulada).
+      paginasLidas.forEach(function (p) { p.variasPaginas = paginasLidas.length > 1; });
+      // Página que parece rack / painel frontal / legenda: pergunta antes de importar.
+      if (paginasLidas.some(function (p) { return p.naoRede; })) {
+        perguntarPaginasNaoRede(paginasLidas, base, function (escolhidas) { if (escolhidas.length) concluirImportacaoDrawio(escolhidas, arquivo, base); });
+        return;
+      }
+      concluirImportacaoDrawio(paginasLidas, arquivo, base);
     }).catch(function (e) {
       mostrarErro('Não foi possível importar "' + arquivo.name + '": ' + (e && e.message ? e.message : "arquivo do draw.io inválido") + ".");
     });
+  }
+
+  var janelaNaoRede = null, janelaResumoImportacao = null;
+  function perguntarPaginasNaoRede(paginasLidas, base, continuar) {
+    if (!janelaNaoRede) janelaNaoRede = vfCriarJanela("drawioNaoRedeModal", "Isto não parece um diagrama de rede", "vf-card imp-card");
+    var suspeitas = paginasLidas.filter(function (p) { return p.naoRede; });
+    var normais = paginasLidas.length - suspeitas.length;
+    var nomeDe = function (p) { return paginasLidas.length > 1 ? p.pagina : base; };
+    janelaNaoRede.corpo.innerHTML =
+      '<p class="imp-intro">' + (suspeitas.length === 1 ? "Esta página parece" : "Estas páginas parecem") + ' um desenho de <b>rack, painel frontal ou legenda</b>, não um diagrama de rede: ' +
+      'se importar, cada peça vira um equipamento e cada texto vira uma nota.' + (normais === 1 ? " A outra página entra normalmente." : normais ? " As outras " + normais + " páginas entram normalmente." : "") + '</p>' +
+      '<ul class="imp-escolhas">' + suspeitas.map(function (p, i) {
+        return '<li><div class="imp-escolha-nome"><strong>' + escaparHtml(nomeDe(p)) + '</strong><span>' + escaparHtml(p.naoRede) + ' · ' +
+          p.resumo.equipamentos + ' equipamentos, ' + p.resumo.notas + ' notas</span></div>' +
+          '<select data-imp-pagina="' + i + '" aria-label="O que fazer com ' + escaparHtml(nomeDe(p)) + '">' +
+          '<option value="pular">Não importar</option>' +
+          (p.resumo.equipamentos ? '<option value="equipamentos">Só os equipamentos (sem as notas)</option>' : '') +
+          '<option value="tudo">Importar como está</option></select></li>';
+      }).join("") + '</ul>' +
+      '<div class="modal-actions"><button type="button" class="ghost" data-imp-cancelar>Cancelar</button><button type="button" class="primary" data-imp-continuar>Continuar</button></div>';
+    janelaNaoRede.corpo.querySelector("[data-imp-cancelar]").onclick = function () { janelaNaoRede.fechar(); };
+    janelaNaoRede.corpo.querySelector("[data-imp-continuar]").onclick = function () {
+      var escolha = {};
+      janelaNaoRede.corpo.querySelectorAll("[data-imp-pagina]").forEach(function (s) { escolha[s.getAttribute("data-imp-pagina")] = s.value; });
+      janelaNaoRede.fechar();
+      var escolhidas = paginasLidas.filter(function (p) {
+        if (!p.naoRede) return true;
+        var e = escolha[suspeitas.indexOf(p)];
+        if (e === "equipamentos") { p.projeto.anotacoes = []; p.resumo.notas = 0; }
+        return e === "tudo" || e === "equipamentos";
+      });
+      if (!escolhidas.length) avisar("Nada foi importado.");
+      continuar(escolhidas);
+    };
+    janelaNaoRede.abrir();
+    var primeiro = janelaNaoRede.corpo.querySelector("select");
+    if (primeiro) primeiro.focus();
+  }
+
+  // Depois de importar: o que virou equipamento, cabo e nota, para conferir na hora.
+  function mostrarResumoImportacao(criados, nomeArquivo) {
+    if (!janelaResumoImportacao) {
+      janelaResumoImportacao = vfCriarJanela("drawioResumoModal", "O que veio do draw.io", "vf-card imp-card");
+      janelaResumoImportacao.corpo.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-imp-abrir]");
+        if (b) { janelaResumoImportacao.fechar(); abrirProjeto(b.getAttribute("data-imp-abrir")); }
+        if (e.target.closest("[data-imp-ok]")) janelaResumoImportacao.fechar();
+      });
+    }
+    var h = escaparHtml;
+    function tabela(cab, linhas) {
+      return '<div class="imp-tabela-rolagem"><table class="imp-tabela"><thead><tr>' + cab.map(function (c) { return "<th>" + c + "</th>"; }).join("") + '</tr></thead><tbody>' +
+        linhas.map(function (l) { return "<tr>" + l.map(function (c) { return "<td>" + (c || '<span class="imp-vazio">—</span>') + "</td>"; }).join("") + "</tr>"; }).join("") + '</tbody></table></div>';
+    }
+    var html = '<p class="imp-intro">Importado de <b>' + h(nomeArquivo) + '</b>. Confira o que virou equipamento, cabo e nota' + (criados.length > 1 ? ' em cada projeto' : '') + '.</p>';
+    html += '<div class="imp-projetos">' + criados.map(function (nome) {
+      var p = projetos[nome] || { equipamentos: [], conexoes: [], anotacoes: [] };
+      var porId = {};
+      p.equipamentos.forEach(function (e) { porId[e.id] = e; });
+      var ponta = function (id, porta) { return '<b>' + h((porId[id] && porId[id].nome) || id) + '</b>' + (porta ? ' <span class="imp-porta">' + h(porta) + '</span>' : ''); };
+      var eqs = tabela(["Equipamento", "Tipo", "IP", "Gateway"], p.equipamentos.map(function (e) {
+        return ['<b>' + h(e.nome) + '</b>' + (e.modelo ? '<small>' + h(e.modelo) + '</small>' : ''), h(e.tipo || ""), h((e.ip || "") + (e.ip && /^\/\d+$/.test(e.mascara || "") ? e.mascara : "")), h(e.gateway || "")];
+      }));
+      var cabos = tabela(["De", "Para", "Cabo"], p.conexoes.map(function (c) {
+        return [ponta(c.de, c.saida), ponta(c.para, c.chegada), h([c.tipo, c.potencia, c.vlan ? "VLAN " + c.vlan : "", c.redeVlan, c.distanciaKm ? String(c.distanciaKm).replace(".", ",") + " km" : ""].filter(Boolean).join(" · "))];
+      }));
+      var notas = '<ul class="imp-notas">' + (p.anotacoes || []).map(function (a) { return "<li>" + h(a.texto).replace(/\n/g, "<br>") + "</li>"; }).join("") + '</ul>';
+      var secao = function (titulo, n, corpo, aberto) {
+        return '<details class="imp-secao"' + (aberto && n ? " open" : "") + '><summary>' + titulo + ' <span class="imp-conta">' + n + '</span></summary>' + (n ? corpo : '<p class="imp-vazio">Nenhum.</p>') + '</details>';
+      };
+      return '<section class="imp-projeto"><div class="imp-projeto-topo"><strong>' + h(nome) + '</strong>' +
+        (criados.length > 1 && nome !== projetoAtual ? '<button type="button" class="ghost small" data-imp-abrir="' + h(nome) + '">Abrir</button>' : '') + '</div>' +
+        secao("Equipamentos", p.equipamentos.length, eqs, criados.length === 1) +
+        secao("Cabos", p.conexoes.length, cabos, false) +
+        secao("Notas", (p.anotacoes || []).length, notas, false) + '</section>';
+    }).join("") + '</div>';
+    html += '<div class="modal-actions"><button type="button" class="primary" data-imp-ok>Ok</button></div>';
+    janelaResumoImportacao.corpo.innerHTML = html;
+    janelaResumoImportacao.abrir();
+  }
+
+  function concluirImportacaoDrawio(paginasLidas, arquivo, base) {
+    var criados = [], resumoTotal = { equipamentos: 0, cabos: 0, notas: 0 }, avisos = [];
+    paginasLidas.forEach(function (p) {
+      var sugerido = p.variasPaginas ? base + " - " + p.pagina : base;
+      var nome = criarProjetoImportado(p.projeto, sugerido, '"' + arquivo.name + '"' + (p.variasPaginas ? " (página " + p.pagina + ")" : ""), false);
+      if (!nome) return;
+      criados.push(nome);
+      resumoTotal.equipamentos += p.resumo.equipamentos; resumoTotal.cabos += p.resumo.cabos; resumoTotal.notas += p.resumo.notas;
+      p.avisos.forEach(function (a) { avisos.push((p.variasPaginas ? p.pagina + ": " : "") + a); });
+    });
+    if (!criados.length) return;
+    abrirProjeto(criados[0]);
+    salvarLocal();
+    mostrarAvisosPendentes();
+    var resumo = resumoTotal.equipamentos + " equipamentos, " + resumoTotal.cabos + " cabos" + (resumoTotal.notas ? " e " + resumoTotal.notas + " notas" : "");
+    avisar((criados.length > 1 ? criados.length + " páginas do draw.io importadas (" : "Diagrama do draw.io importado como \"" + criados[0] + "\" (") + resumo + ").");
+    if (avisos.length) mostrarErro('Importado "' + arquivo.name + '" do draw.io, com observações:', avisos.map(function (a) { return { onde: "draw.io", mensagem: a }; }), { aviso: true });
+    mostrarResumoImportacao(criados, arquivo.name);
   }
 
   function importarArquivoDeProjeto(arquivo) {

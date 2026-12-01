@@ -115,3 +115,69 @@ test("Exportar → draw.io (.drawio): arquivo abre no draw.io com ícones, nomes
   assert.deepEqual(pagina.erros, []);
   await pagina.context().close();
 });
+
+test("importar: página de rack pergunta antes (padrão: não importar) e no fim mostra o que virou equipamento, cabo e nota", async () => {
+  const peca = i => `<mxCell id="u${i}" value="U${i} PATCH PANEL" style="rounded=0;html=1;" vertex="1" parent="1"><mxGeometry x="0" y="${i * 30}" width="300" height="25" as="geometry"/></mxCell>`;
+  const rack = `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>${Array.from({ length: 12 }, (_, i) => peca(i)).join("")}</root></mxGraphModel>`;
+  const arquivo = `<mxfile><diagram name="Rede">${MODELO}</diagram><diagram name="RACK FRENTE">${rack}</diagram></mxfile>`;
+  const pagina = await abrirPagina(navegador, site, { viewport: { width: 1400, height: 900 } });
+  await esperarDiagrama(pagina);
+  await pagina.waitForFunction(() => window.GrafoDrawio);
+  await pagina.setInputFiles("#arquivoProjeto", { name: "POP.drawio", mimeType: "application/xml", buffer: Buffer.from(arquivo) });
+  await pagina.waitForSelector("#drawioNaoRedeModal:not(.hidden)");
+  const aviso = await pagina.textContent("#drawioNaoRedeModal");
+  assert.match(aviso, /RACK FRENTE/);
+  assert.match(aviso, /12 peças e nenhum cabo/);
+  assert.match(aviso, /A outra página entra normalmente/);
+  assert.equal(await pagina.inputValue("#drawioNaoRedeModal select"), "pular");
+  await pagina.click("#drawioNaoRedeModal [data-imp-continuar]");
+  await pagina.waitForFunction(() => window.GrafoApp.projetoAtual() === "POP - Rede", null, { timeout: 20000 });
+  assert.equal(await pagina.evaluate(() => [...document.querySelectorAll("#projetoSelect option")].some(o => /RACK/.test(o.textContent))), false, "o rack não entrou");
+  await pagina.waitForSelector("#drawioResumoModal:not(.hidden)");
+  const resumo = await pagina.textContent("#drawioResumoModal");
+  for (const t of ["BORDA-MX204", "10.0.0.1", "OLT-NORTE", "Operadora"]) assert.ok(resumo.includes(t), t);
+  await pagina.click("#drawioResumoModal summary:has-text('Cabos')");
+  assert.ok(await pagina.isVisible("#drawioResumoModal .imp-porta:has-text('et-0/0/1')"), "porta do cabo aparece no resumo");
+  await pagina.click("#drawioResumoModal [data-imp-ok]");
+  await pagina.waitForSelector("#drawioResumoModal.hidden", { state: "attached" });
+
+  // Escolhendo "Só os equipamentos": entra sem as notas.
+  await pagina.setInputFiles("#arquivoProjeto", { name: "POP.drawio", mimeType: "application/xml", buffer: Buffer.from(arquivo) });
+  await pagina.waitForSelector("#drawioNaoRedeModal:not(.hidden)");
+  await pagina.selectOption("#drawioNaoRedeModal select", "equipamentos");
+  await pagina.click("#drawioNaoRedeModal [data-imp-continuar]");
+  await pagina.waitForFunction(() => window.GrafoApp.projetoAtual() === "POP - Rede (2)", null, { timeout: 20000 });
+  const r = await pagina.evaluate(() => window.GrafoApp.dadosProjeto("POP - RACK FRENTE"));
+  assert.equal(r.equipamentos.length, 12);
+  assert.deepEqual(r.anotacoes, []);
+  assert.deepEqual(pagina.erros, []);
+  await pagina.context().close();
+});
+
+test("Exportar → draw.io: todos os projetos num arquivo (uma página cada); switch com muitos cabos ganha ícone maior; volta ao projeto aberto", async () => {
+  const folhas = Array.from({ length: 6 }, (_, i) => ({ id: "f" + i, nome: "ENLACE-" + i, tipo: "Switch", icone: "./assets/images/equipamentos/SWITCH.png", posicao: { x: 0, y: i * 160 } }));
+  const projetos = {
+    "Centro": { equipamentos: [{ id: "a", nome: "RB-A", tipo: "Roteador" }, { id: "b", nome: "SW-B", tipo: "Switch" }], conexoes: [{ de: "a", para: "b", saida: "ether1", chegada: "GE1" }], anotacoes: [] },
+    "Estrela": { equipamentos: [{ id: "hub", nome: "POP-VAI01 | Venancio Aires", tipo: "Switch", icone: "./assets/images/equipamentos/SWITCH.png", posicao: { x: 700, y: 400 } }].concat(folhas),
+      conexoes: folhas.map((f, i) => ({ de: f.id, para: "hub", saida: "XGE1/1", chegada: "XGE1/" + (10 + i), potencia: "10G" })), anotacoes: [] },
+    "Vazio": { equipamentos: [], conexoes: [], anotacoes: [] }
+  };
+  const pagina = await abrirPagina(navegador, site, { projetos });
+  await esperarDiagrama(pagina);
+  const antes = await pagina.evaluate(() => window.GrafoApp.projetoAtual());
+  await pagina.click("#btnExportarMenu");
+  const [download] = await Promise.all([pagina.waitForEvent("download"), pagina.click("#btnExportarDrawioTodos")]);
+  assert.match(download.suggestedFilename(), /^Grafo - 2 projetos - .*\.drawio$/);
+  const xml = require("fs").readFileSync(await download.path(), "utf8");
+  assert.deepEqual([...xml.matchAll(/<diagram name="([^"]+)"/g)].map(m => m[1]).sort(), ["Centro", "Estrela"]);
+  assert.equal(await pagina.evaluate(() => window.GrafoApp.projetoAtual()), antes, "volta ao projeto que estava aberto");
+  const hub = /<UserObject id="(eq-\d+)"[^>]*nome="POP-VAI01 \| Venancio Aires"[^>]*>.*?width="(\d+)"/s.exec(xml);
+  assert.ok(hub && Number(hub[2]) > 64, "ícone do switch com 6 cabos fica maior que 64 px: " + (hub && hub[2]));
+  const entradas = [...xml.matchAll(new RegExp('target="' + hub[1] + '"', "g"))].length;
+  assert.equal(entradas, 6);
+  const volta = await pagina.evaluate(x => window.GrafoDrawio.converter(x), xml);
+  assert.deepEqual(volta.map(p => p.pagina).sort(), ["Centro", "Estrela"]);
+  assert.equal(volta.find(p => p.pagina === "Estrela").projeto.conexoes.length, 6);
+  assert.deepEqual(pagina.erros, []);
+  await pagina.context().close();
+});

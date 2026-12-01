@@ -179,9 +179,13 @@ Os racks ficam no próprio projeto (`racks` e `cabosRack` no JSON): salvam no na
 
 As posições são as do draw.io, afastadas para caber o desenho do Grafo (o **Organizar** refaz o layout, se preferir). Linhas sem equipamento numa das pontas e páginas com mais de 100 equipamentos são avisadas.
 
+Página que parece **rack, painel frontal ou legenda** (muitas peças e quase nenhum cabo, ou um monte de textos soltos) é perguntada antes: não importar (o padrão), só os equipamentos (sem as notas) ou importar como está. No fim, a janela **O que veio do draw.io** lista, por projeto, os equipamentos (tipo, IP, gateway), os cabos (de/para com as portas, capacidade, VLAN, km) e as notas, para conferir na hora.
+
 ### Exportar para o draw.io
 
-**Exportar → draw.io (.drawio)** baixa o diagrama aberto num arquivo que abre e edita no draw.io (app ou app.diagrams.net): ícone de cada equipamento com nome, modelo, IP e gateway embaixo (também como propriedades, em *Editar dados*), cabos ortogonais na cor do Grafo com as portas em caixinhas nas pontas e tipo/capacidade/VLAN no meio, grupos como áreas tracejadas e notas amarelas. Importar esse arquivo de volta no Grafo traz tudo como estava.
+**Exportar → draw.io (.drawio)** baixa o diagrama aberto num arquivo que abre e edita no draw.io (app ou app.diagrams.net): ícone de cada equipamento com nome, modelo, IP e gateway embaixo (também como propriedades, em *Editar dados*), cabos ortogonais na cor do Grafo com as portas em caixinhas nas pontas e tipo/capacidade/VLAN no meio, grupos como áreas tracejadas e notas amarelas. Importar esse arquivo de volta no Grafo traz tudo como estava. Cada cabo sai e chega por um ponto próprio do lado do ícone (vários no mesmo lado se espalham, e o ícone cresce quando são muitos), com as dobras em degraus para não se cruzarem; nomes longos quebram no `|`.
+
+**Exportar → draw.io: todos os projetos** gera um arquivo só, com uma página (aba) do draw.io para cada projeto.
 
 ### Projeto em JSON
 

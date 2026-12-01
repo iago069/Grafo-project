@@ -3474,6 +3474,36 @@ body::after { animation: none; }
 .vf-textos strong { font-size: 0.86rem; overflow-wrap: anywhere; }
 .vf-textos span { font-size: 0.78rem; color: var(--text-dim); line-height: 1.4; overflow-wrap: anywhere; }
 .vf-vazio { margin: 6px 0; color: var(--text-dim); font-size: 0.86rem; }
+/* Importar do draw.io: aviso de rack/legenda e "O que veio do draw.io". */
+.imp-card { width: min(100%, 820px); }
+.imp-card .vf-corpo { overflow: hidden; }
+.imp-card .modal-actions { flex-shrink: 0; margin-top: 2px; }
+.imp-intro { margin: 0; font-size: 0.86rem; line-height: 1.5; color: var(--text-dim); }
+.imp-intro b { color: var(--text); }
+.imp-escolhas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; overflow-y: auto; min-height: 0; }
+.imp-escolhas li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid #e0a93f; border-radius: 10px; background: color-mix(in srgb, #e0a93f 6%, transparent); }
+.imp-escolha-nome { display: grid; gap: 2px; flex: 1 1 220px; min-width: 0; }
+.imp-escolha-nome strong { font-size: 0.88rem; overflow-wrap: anywhere; }
+.imp-escolha-nome span { font-size: 0.78rem; color: var(--text-dim); }
+.imp-escolhas select { flex: 0 1 260px; }
+.imp-projetos { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; flex: 1 1 auto; padding-right: 2px; }
+.imp-projeto { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; }
+.imp-projeto-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.imp-projeto-topo strong { font-size: 0.92rem; overflow-wrap: anywhere; }
+.imp-secao > summary { cursor: pointer; font: 600 0.84rem var(--sans); padding: 4px 0; display: flex; align-items: center; gap: 6px; list-style: none; }
+.imp-secao > summary::-webkit-details-marker { display: none; }
+.imp-secao > summary::before { content: ""; width: 6px; height: 6px; border-right: 2px solid var(--text-dim); border-bottom: 2px solid var(--text-dim); transform: rotate(-45deg); transition: transform var(--dur-rapida, 0.15s); margin-right: 3px; }
+.imp-secao[open] > summary::before { transform: rotate(45deg); }
+.imp-conta { display: inline-block; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--teal) 14%, transparent); font-size: 0.74rem; text-align: center; }
+.imp-tabela-rolagem { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin: 4px 0 6px; }
+.imp-tabela { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.imp-tabela th { position: sticky; top: 0; background: linear-gradient(var(--bg-panel-2), var(--bg-panel-2)), var(--bg); text-align: left; font-weight: 600; color: var(--text-dim); padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.imp-tabela td { padding: 5px 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); vertical-align: top; overflow-wrap: anywhere; }
+.imp-tabela tr:last-child td { border-bottom: 0; }
+.imp-tabela small { display: block; color: var(--text-dim); font-size: 0.72rem; }
+.imp-porta { display: inline-block; padding: 0 5px; border: 1px solid #51CB51; border-radius: 4px; font-size: 0.72rem; white-space: nowrap; }
+.imp-vazio { color: var(--text-dim); font-size: 0.8rem; margin: 2px 0; }
+.imp-notas { margin: 4px 0 6px; padding-left: 18px; display: grid; gap: 4px; font-size: 0.8rem; max-height: 220px; overflow: auto; }
 .vf-tudo-certo { padding: 14px; border-radius: 10px; background: color-mix(in srgb, var(--teal) 9%, transparent); color: var(--text); }
 .canvas-wrap svg g.piscar-foco { animation: piscarFoco 0.6s ease-in-out 3; }
 @keyframes piscarFoco { 50% { filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 14px var(--accent)); } }

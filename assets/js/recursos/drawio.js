@@ -626,7 +626,14 @@
       var p = pos(abs(n.cel));
       return { id: "drawio-" + (i + 1), texto: n.texto, x: p.x, y: p.y, cor: "#FFF3B0" };
     });
+    // Não parece diagrama de rede: desenho de rack / painel frontal / legenda — muitas
+    // peças e quase nenhum cabo entre elas, ou um monte de textos soltos e nenhum cabo.
+    // (Nos diagramas de rede reais há sempre bem mais cabos que isso.)
+    var nEq = equipamentos.length, nCabos = conexoes.length, nNotas = anotacoes.length, naoRede = "";
+    if (nEq >= 8 && nCabos < nEq * 0.15) naoRede = nEq + " peças e " + (nCabos ? "só " + nCabos + (nCabos === 1 ? " cabo" : " cabos") : "nenhum cabo") + " entre elas";
+    else if (nNotas >= 20 && nCabos <= 2 && nNotas > 3 * nEq) naoRede = nNotas + " textos soltos e " + (nCabos ? "só " + nCabos + " cabos" : "nenhum cabo");
     return {
+      naoRede: naoRede,
       projeto: { equipamentos: equipamentos, conexoes: conexoes, anotacoes: anotacoes },
       resumo: { equipamentos: equipamentos.length, cabos: conexoes.length, notas: anotacoes.length, grupos: Object.keys(equipamentos.reduce(function (g, e) { if (e.grupo) g[e.grupo] = 1; return g; }, {})).length },
       avisos: avisos
