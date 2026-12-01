@@ -5,7 +5,7 @@
   //   IP livre da rede que o diagrama já usa.
   // - Cabo: a próxima porta livre de cada ponta (pelo modelo do catálogo ou pela
   //   sequência das portas já usadas), capacidade pela porta (XE → 10G) e o nome
-  //   curto da porta (ten-gigabit-ethernet-1/1/1 → XE1/1/1).
+  //   curto da porta (ten-gigabit-ethernet-1/1/1 → XE1/1/1, hundred-gigabit-ethernet-1/1/1 → HE1/1/1).
   // - Colar uma lista de portas em qualquer lugar do diagrama abre o "Gerar a partir de texto".
 
   var TIPO_PELO_NOME = [
@@ -53,8 +53,11 @@
     if (m) return "XE" + m[1];
     m = /^(?:gigabit-ethernet|gigabitethernet)[-\s]?(\d+(?:\/\d+)*)$/i.exec(t);
     if (m) return "GE" + m[1];
-    m = /^(?:hundred-gigabit-ethernet|hundredgige)[-\s]?(\d+(?:\/\d+)*)$/i.exec(t);
-    if (m) return "HU" + m[1];
+    // 100G: HE, como o XE do 10G (o antigo "HU1/1/1" também vira HE1/1/1).
+    m = /^(?:hundred-gigabit-ethernet|hundredgigabitethernet|hundredgige)[-\s]?(\d+(?:\/\d+)*)$/i.exec(t);
+    if (m) return "HE" + m[1];
+    m = /^(?:hu|hge)[-\s]?(\d+(?:\/\d+)+)$/i.exec(t);
+    if (m) return "HE" + m[1];
     m = /^(?:forty-gigabit-ethernet|fortygige)[-\s]?(\d+(?:\/\d+)*)$/i.exec(t);
     if (m) return "XL" + m[1];
     m = /^(?:twenty-five-g(?:igabit)?-ethernet|twentyfivegige)[-\s]?(\d+(?:\/\d+)*)$/i.exec(t);
@@ -63,7 +66,7 @@
   }
   function capacidadePelaPorta(porta) {
     var p = String(porta || "").trim().toLowerCase();
-    if (/^(et-|hu|hundred|100g)/.test(p)) return "100G";
+    if (/^(et-|hu|he\d|he[-\s]\d|hge|hundred|100g)/.test(p)) return "100G";
     if (/^(xl|forty|40g)/.test(p)) return "40G";
     if (/^(25g|twenty-five)/.test(p)) return "25G";
     if (/^(xe|te|ten|10g|sfp\+|sfpplus)/.test(p)) return "10G";
@@ -79,7 +82,7 @@
     var usadas = portasEmUso(eq.id, null);
     var modelo = modeloDoEquipamento(eq);
     if (modelo && modelo.portas.length) {
-      var livre = modelo.portas.find(function (p) { return !usadas[p.toLowerCase()]; });
+      var livre = modelo.portas.find(function (p) { return !usadas[chavePorta(p)]; });
       return livre || "";
     }
     var nomes = Object.keys(usadas);
@@ -96,7 +99,7 @@
     if (!melhor) return "";
     for (var i = melhor.num + 1; i < melhor.num + 200; i++) {
       var candidata = melhor.prefixo + i;
-      if (!usadas[candidata.toLowerCase()]) return candidata;
+      if (!usadas[chavePorta(candidata)]) return candidata;
     }
     return "";
   }
@@ -282,7 +285,7 @@
     if (!document.body || document.body.getAttribute("data-vista") === "inicio") return;
     var texto = event.clipboardData && event.clipboardData.getData("text/plain");
     if (!texto || texto.length < 20 || !window.GrafoLeitor || !window.GrafoLeitor.abrirComTexto) return;
-    var linhasComPorta = texto.split(/\r?\n/).filter(function (l) { return /(?:ethernet|^\s*(?:xe|ge|et|te|gi|eth)[-\s]?\d+\/|\b(?:xe|ge|et)-\d+\/\d+\/\d+)/i.test(l); }).length;
+    var linhasComPorta = texto.split(/\r?\n/).filter(function (l) { return /(?:ethernet|^\s*(?:xe|he|hu|hge|xl|ge|et|te|gi|eth)[-\s]?\d+\/|\b(?:xe|ge|et)-\d+\/\d+\/\d+)/i.test(l); }).length;
     if (linhasComPorta < 2) return;
     event.preventDefault();
     window.GrafoLeitor.abrirComTexto(texto);

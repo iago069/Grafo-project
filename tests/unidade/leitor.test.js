@@ -63,7 +63,7 @@ test("NetBox: vizinho e porta do outro lado; subinterface ignorada; LAG com dest
   const porSaida = Object.fromEntries(r.cabos.map(c => [c.saida, c]));
   assert.equal(porSaida["et-0/0/0"]._vizinho, "router-pfu-02");
   assert.equal(porSaida["et-0/0/0"].chegada, "et-0/0/2");
-  assert.equal(porSaida["et-0/0/7"].chegada, "hundred-gigabit-ethernet 1/1/1");
+  assert.equal(porSaida["et-0/0/7"].chegada, "HE1/1/1", "100G do outro lado no nome curto, como o XE");
   assert.equal(porSaida["et-0/0/2"]._vizinho, "ENLACE_VIRTUALIZADO_COPREL", "ae8 sem cabo: destino pela descrição da LAG");
   assert.ok(!r.cabos.some(c => /\./.test(c.saida)), "subinterface não é cabo");
   assert.ok(!porSaida["et-0/0/18"]);
@@ -182,4 +182,27 @@ test("NetBox com portas do Datacom: vizinho e porta do cabo, LAG-1 vira LAG; jun
   ]);
   assert.match(cabos.find(c => c[0] === "XE1/1/12")[4], /^LAG lag-1/);
   assert.ok(E.validarProjeto(simples(r.projeto()), "estrito").ok);
+});
+
+test("portas de 100G (HE) iguais às de 10G (XE): nome curto, 100G, porta do outro lado, e o nome do equipamento sem a porta", () => {
+  const texto = [
+    "hundred-gigabit-ethernet-1/1/1", "ENLACE_POP-SCR03_DISTR-8_HE1/1", "", "UP", "",
+    "hundred-gigabit-ethernet-1/1/2", "UPLINK_POP-MALE01_DISTR-1_HE_1_1_2", "", "UP", "",
+    "hundred-gigabit-ethernet-1/1/3", "POP-VAI01_DISTR-7-HU1/1/3 100G", "", "UP", "",
+    "ten-gigabit-ethernet-1/1/4", "ENLACE_POP-SXH03_DISTR-51_XE2", "", "UP"
+  ].join("\n");
+  const r = L.ler(texto, "POP-CENTRO");
+  const cabos = simples(r.cabos).map(c => [c.saida, c._vizinho, c.chegada, c.potencia]);
+  assert.deepEqual(cabos, [
+    ["HE1/1/1", "POP-SCR03_DISTR-8", "HE1/1", "100G"],
+    ["HE1/1/2", "POP-MALE01_DISTR-1", "HE1/1/2", "100G"],
+    ["HE1/1/3", "POP-VAI01_DISTR-7", "HE1/1/3", "100G"],
+    ["XE1/1/4", "POP-SXH03_DISTR-51", "XE2", "10G"]
+  ]);
+  const nomes = simples(r.projeto().equipamentos).map(e => e.nome).sort();
+  assert.ok(nomes.every(n => !/HE|HU|XE|100G/.test(n.replace(/^POP-CENTRO$/, ""))), "nome do equipamento sem porta: " + nomes.join(", "));
+  // Lista com seta e "HE1/1/5   UP  → …" também.
+  const s = L.ler("HE1/1/5   UP    → POP-ESP01_DISTR-2   HE1/1/9\nHE1/1/6   UP    → POP-ESP01_DISTR-2   HE1/1/10", "POP-CENTRO");
+  assert.deepEqual(simples(s.cabos).map(c => [c.saida, c._vizinho, c.chegada, c.potencia]), [
+    ["HE1/1/5", "POP-ESP01_DISTR-2", "HE1/1/9", "100G"], ["HE1/1/6", "POP-ESP01_DISTR-2", "HE1/1/10", "100G"]]);
 });

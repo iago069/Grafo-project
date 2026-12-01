@@ -41,6 +41,7 @@
 - **Grupos** (rack, sala, POP) viram caixas em volta dos equipamentos; se duas caixas se encostam, o grupo é empurrado para fora automaticamente — o grupo que você acabou de arrastar fica parado.
 - **Status** por equipamento: ativo, em manutenção ou offline.
 - **Capacidade** livre nos cabos, padronizada sozinha (`10 gbps` → `10G`, `2,5g` → `2.5G`, `100 Mb` → `100M`).
+- **Portas com nome curto e capacidade pela porta**: `ten-gigabit-ethernet-1/1/1` → `XE1/1/1` (10G) e `hundred-gigabit-ethernet-1/1/1` → `HE1/1/1` (100G; `HU1/1/1` também vira `HE1/1/1`). O cabo sugere a próxima porta livre do modelo e a capacidade pela porta. Ao ler descrições como `ENLACE_POP-SCR03_DISTR-8_HE1/1`, o equipamento fica só `POP-SCR03_DISTR-8` e a porta do outro lado, `HE1/1`.
 - Estilo do cabo: contínuo, tracejado ou pontilhado, com cor e espessura.
 
 **Edição**

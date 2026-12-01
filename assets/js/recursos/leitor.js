@@ -31,8 +31,8 @@
     if (p.indexOf("et-") === 0) return "100G";
     if (p.indexOf("xe-") === 0) return "10G";
     if (p.indexOf("ge-") === 0) return "1G";
-    if (/^hundred-gigabit/.test(p)) return "100G";
-    if (/^forty-gigabit/.test(p)) return "40G";
+    if (/^hundred-?gigabit|^hundredgig|^he\d|^hu\d|^hge|^100ge/.test(p)) return "100G";
+    if (/^forty-?gigabit|^fortygig|^xl\d/.test(p)) return "40G";
     if (/^twenty-five-gigabit/.test(p)) return "25G";
     if (/^ten-gigabit|^tengig|^xgig|^te\d|^xe\d/.test(p)) return "10G";
     if (/^gigabit|^gi\d|^ge\d/.test(p)) return "1G";
@@ -137,14 +137,18 @@
   // A descrição diz o vizinho e a porta dele: "ENLACE_POP-SXH03_DISTR-51_XE2" →
   // POP-SXH03_DISTR-51, porta XE2; "UPLINK_CORE_TPR_06_XE_0_0_34" → CORE_TPR_06, xe-0/0/34.
   // "Sem alias" fica de fora; porta DOWN com descrição vira cabo DOWN.
-  var RE_PORTA_BLOCO = /^((?:hundred|forty|twenty-five|ten)-)?gigabit-ethernet[-\s]?\d+(?:\/\d+)+$|^(?:tengigabitethernet|gigabitethernet|xgigabitethernet|ethernet|eth|gi|te|xe|ge)[-\s]?\d+(?:\/\d+)+$/i;
+  var RE_PORTA_BLOCO = /^((?:hundred|forty|twenty-five|ten)-)?gigabit-ethernet[-\s]?\d+(?:\/\d+)+$|^(?:hundredgigabitethernet|tengigabitethernet|gigabitethernet|xgigabitethernet|ethernet|eth|gi|te|xe|he|hu|hge|xl|ge)[-\s]?\d+(?:\/\d+)+$/i;
   function vizinhoDaDescricao(desc) {
+    // A velocidade no fim ("…_HE1/1 100G", "…_XE2-10G") não faz parte do nome nem da porta.
     var d = limpar(desc).replace(/^(?:enlace|uplink|downlink|link|router)[_\s-]+/i, "");
-    var m = /^(.+?)[_\s-]+((?:xe|ge|et|te|eth|gi|tge|hge|sfp|pon)(?:[-_]?\d+)(?:[\/_]\d+)*)$/i.exec(d);
+    var RE_COM_PORTA = /^(.+?)[_\s-]+((?:xe|he|hu|xl|ge|et|te|eth|gi|tge|hge|sfp|pon)(?:[-_]?\d+)(?:[\/_]\d+)*)$/i;
+    var m = RE_COM_PORTA.exec(d) || RE_COM_PORTA.exec(d.replace(/[_\s-]+\(?\d+(?:[.,]\d+)?\s*g(?:bps)?\)?$/i, ""));
     if (!m) return { vizinho: d };
     var porta = m[2];
     var partes = /^([a-z]+)[-_]?(\d+(?:[\/_]\d+)*)$/i.exec(porta);
-    if (partes && partes[2].indexOf("_") >= 0) porta = partes[1].toLowerCase() + "-" + partes[2].replace(/_/g, "/");
+    // 100G do Datacom: HE1/1/2 (o nome curto, como o XE2), mesmo escrito he_1_1_2 ou HU1/1/2.
+    if (partes && /^(he|hu|hge)$/i.test(partes[1])) porta = "HE" + partes[2].replace(/_/g, "/");
+    else if (partes && partes[2].indexOf("_") >= 0) porta = partes[1].toLowerCase() + "-" + partes[2].replace(/_/g, "/");
     return { vizinho: m[1], portaVizinho: porta };
   }
   function lerBlocos(linhas) {
@@ -195,13 +199,20 @@
   }
 
   // Nome curto da porta no diagrama: "ten-gigabit-ethernet-1/1/1" → "XE1/1/1",
-  // "10giga-ethernet0/0" → "XE0/0", "gigabit-ethernet-1/1/1" → "GE1/1/1".
+  // "10giga-ethernet0/0" → "XE0/0", "gigabit-ethernet-1/1/1" → "GE1/1/1",
+  // "hundred-gigabit-ethernet-1/1/1" → "HE1/1/1" (100G), "forty-gigabit-ethernet-1/1/1" → "XL1/1/1".
   function portaCurta(porta) {
     var t = limpar(porta);
     var m = /^(?:ten-gigabit-ethernet|10giga-ethernet|tengigabitethernet)[-\s]?(\d+(?:\/\d+)*)$/i.exec(t);
     if (m) return "XE" + m[1];
     m = /^(?:gigabit-ethernet|gigabitethernet)[-\s]?(\d+(?:\/\d+)*)$/i.exec(t);
     if (m) return "GE" + m[1];
+    m = /^(?:hundred-gigabit-ethernet|hundredgigabitethernet|hundredgige|hu|hge)[-\s]?(\d+(?:\/\d+)+)$/i.exec(t);
+    if (m) return "HE" + m[1];
+    m = /^(?:hundred-gigabit-ethernet|hundredgigabitethernet|hundredgige)[-\s]?(\d+)$/i.exec(t);
+    if (m) return "HE" + m[1];
+    m = /^(?:forty-gigabit-ethernet|fortygigabitethernet|fortygige)[-\s]?(\d+(?:\/\d+)*)$/i.exec(t);
+    if (m) return "XL" + m[1];
     return t;
   }
 

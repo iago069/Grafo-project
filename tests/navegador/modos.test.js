@@ -306,3 +306,38 @@ test("seletor de Tipo com ícone, biblioteca sem tipos repetidos e recolher a ba
   assert.deepEqual(pagina.erros, []);
   await pagina.context().close();
 });
+
+test("portas de 100G (HE) com o mesmo cadastro automático das de 10G (XE): nome curto, 100G, próxima porta livre do modelo", async () => {
+  const projetos = { "POP": {
+    equipamentos: [
+      { id: "sw", nome: "POP-VAI01_DISTR-7", tipo: "Switch", modelo: "DM4270 24XS+2CX" },
+      { id: "rb", nome: "POP-SCR03_DISTR-8", tipo: "Switch", modelo: "DM4270 24XS+2CX" }
+    ],
+    // Cabo antigo com "HU1/1/1": conta como a HE1/1/1 já usada.
+    conexoes: [{ de: "sw", para: "rb", saida: "HU1/1/1", chegada: "HE1/1/1", potencia: "100G" }]
+  } };
+  const pagina = await abrirPagina(navegador, site, { projetos });
+  await esperarDiagrama(pagina);
+  await pagina.waitForFunction(() => window.GrafoAutomatico && window.GrafoAutomatico.modeloPeloNome("DM4270-24XS") !== "");
+  const r = await pagina.evaluate(() => {
+    const A = window.GrafoAutomatico;
+    return [A.portaCurta("hundred-gigabit-ethernet-1/1/2"), A.portaCurta("HU1/1/3"), A.portaCurta("HE1/1/4"), A.capacidadePelaPorta("HE1/1/4"), A.capacidadePelaPorta("he1/1/4"), A.capacidadePelaPorta("XE1/1/4")];
+  });
+  assert.deepEqual(r, ["HE1/1/2", "HE1/1/3", "HE1/1/4", "100G", "100G", "10G"]);
+  await pagina.click('[data-nav-panel="navAddCable"]');
+  await pagina.waitForSelector("#navCableDe", { state: "visible" });
+  await pagina.fill("#navCableSaida", "hundred-gigabit-ethernet-1/1/2");
+  await pagina.locator("#navCableSaida").blur();
+  assert.equal(await pagina.inputValue("#navCableSaida"), "HE1/1/2", "encurta como o XE");
+  assert.equal(await pagina.inputValue("#navCablePotencia"), "100G", "capacidade pela porta");
+  // Lista de portas do modelo: HE1/1/1 em uso (pelo cabo antigo HU1/1/1), HE1/1/2 livre.
+  await pagina.selectOption("#navCableDe", "sw");
+  await pagina.fill("#navCableSaida", "");
+  await pagina.focus("#navCableSaida");
+  const opcoes = await pagina.$$eval("#portas-sugeridas option", os => os.map(o => [o.value, o.label]));
+  assert.deepEqual(opcoes.find(o => o[0] === "HE1/1/1"), ["HE1/1/1", "em uso · POP-SCR03_DISTR-8"]);
+  assert.deepEqual(opcoes.find(o => o[0] === "HE1/1/2"), ["HE1/1/2", "livre"]);
+  assert.ok(!opcoes.some(o => /^HU/.test(o[0])), "o catálogo usa HE, não HU");
+  assert.deepEqual(pagina.erros, []);
+  await pagina.context().close();
+});

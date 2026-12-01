@@ -318,15 +318,18 @@
     return eq ? Esquema.buscarModelo(catalogoModelos, eq.modelo) : null;
   }
 
-  // Portas do equipamento já usadas por outros cabos: { "ether2": "SW-CORE" } (chave em minúsculas).
+  // Chave para comparar portas: nome curto em minúsculas (HU1/1/1 e
+  // hundred-gigabit-ethernet-1/1/1 são a mesma HE1/1/1; idem XE).
+  function chavePorta(p) { return portaCurtaNoEditor(String(p || "")).toLowerCase(); }
+  // Portas do equipamento já usadas por outros cabos: { "ether2": "SW-CORE" } (chave: chavePorta).
   function portasEmUso(idEquipamento, conexaoIgnorada) {
     var nomePorId = {};
     estado.equipamentos.forEach(function (eq) { nomePorId[eq.id] = eq.nome || eq.id; });
     var usadas = {};
     estado.conexoes.forEach(function (c) {
       if (c === conexaoIgnorada) return;
-      if (c.de === idEquipamento && c.saida) usadas[String(c.saida).toLowerCase()] = nomePorId[c.para] || c.para;
-      if (c.para === idEquipamento && c.chegada) usadas[String(c.chegada).toLowerCase()] = nomePorId[c.de] || c.de;
+      if (c.de === idEquipamento && c.saida) usadas[chavePorta(c.saida)] = nomePorId[c.para] || c.para;
+      if (c.para === idEquipamento && c.chegada) usadas[chavePorta(c.chegada)] = nomePorId[c.de] || c.de;
     });
     return usadas;
   }
@@ -370,10 +373,10 @@
     }
     var usadas = portasEmUso(eq.id, ctx.conexao);
     var livres = [], ocupadas = [];
-    modelo.portas.forEach(function (p) { (usadas[p.toLowerCase()] ? ocupadas : livres).push(p); });
+    modelo.portas.forEach(function (p) { (usadas[chavePorta(p)] ? ocupadas : livres).push(p); });
     function opcao(p, rotulo) { return '<option value="' + escaparHtml(p) + '" label="' + escaparHtml(rotulo) + '"></option>'; }
     datalist.innerHTML = livres.map(function (p) { return opcao(p, "livre"); })
-      .concat(ocupadas.map(function (p) { return opcao(p, "em uso · " + usadas[p.toLowerCase()]); })).join("");
+      .concat(ocupadas.map(function (p) { return opcao(p, "em uso · " + usadas[chavePorta(p)]); })).join("");
     campo.placeholder = livres.length ? "Livre: " + livres[0] : "Todas as portas em uso";
     campo.title = modelo.nome + ": " + livres.length + " de " + modelo.portas.length + " portas livres";
   }
@@ -426,7 +429,7 @@
     [["de", "saida"], ["para", "chegada"]].forEach(function (par) {
       var porta = String(conexao[par[1]] || "").trim();
       if (!porta) return;
-      var outro = portasEmUso(conexao[par[0]], conexao)[porta.toLowerCase()];
+      var outro = portasEmUso(conexao[par[0]], conexao)[chavePorta(porta)];
       if (!outro) return;
       var eq = estado.equipamentos.find(function (item) { return item.id === conexao[par[0]]; });
       avisar("Atenção: a porta " + porta + " de " + (eq ? eq.nome || eq.id : "") + " já estava ligada a " + outro + ".");
