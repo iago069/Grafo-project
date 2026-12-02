@@ -143,3 +143,72 @@ test("Organizar num diagrama grande: equipamentos sem cabo numa fileira embaixo,
   assert.deepEqual(pagina.erros, []);
   await pagina.context().close();
 });
+
+async function organizarNoModo(pagina, modo) {
+  await pagina.evaluate(m => {
+    const s = document.getElementById("direcao"); s.value = m; s.dispatchEvent(new Event("change", { bubbles: true }));
+    document.getElementById("btnOrganizarDiagrama").click();
+  }, modo);
+  await pagina.waitForTimeout(800);
+}
+
+test("Organizar por camada: operadora/borda em cima, core, distribuição, OLT embaixo; nobreak pendurado embaixo do seu POP", async () => {
+  const equipamentos = [
+    { id: "op", nome: "TRANSITO-OPERADORA", tipo: "Operadora" },
+    { id: "core", nome: "CORE-MX204", tipo: "Roteador" },
+    { id: "sw1", nome: "DISTR-NORTE", tipo: "Switch" },
+    { id: "sw2", nome: "DISTR-SUL", tipo: "Switch" },
+    { id: "sw3", nome: "DISTR-SUL-02", tipo: "Switch" },
+    { id: "olt1", nome: "OLT-NORTE", tipo: "OLT" },
+    { id: "olt2", nome: "OLT-SUL", tipo: "OLT" },
+    { id: "nb", nome: "NOBREAK-SUL", tipo: "Nobreak" }
+  ];
+  // A lista vem fora de ordem de propósito: quem decide a altura é a função.
+  const conexoes = [
+    { de: "olt1", para: "sw1" }, { de: "sw2", para: "core" }, { de: "core", para: "op" }, { de: "sw1", para: "core" },
+    { de: "sw3", para: "sw2" }, { de: "olt2", para: "sw3" }, { de: "nb", para: "sw3" }
+  ];
+  const pagina = await abrirPagina(navegador, site, { projetos: { "POPs": { equipamentos, conexoes } }, viewport: { width: 1400, height: 900 } });
+  await esperarDiagrama(pagina);
+  await organizarNoModo(pagina, "CAMADA");
+  const p = await posicoes(pagina);
+  const acima = (a, b) => assert.ok(p[a].y < p[b].y - 40, a + " acima de " + b + ": " + Math.round(p[a].y) + " / " + Math.round(p[b].y));
+  acima("op", "core");
+  acima("core", "sw1");
+  acima("core", "sw2");
+  acima("sw1", "olt1");
+  acima("sw2", "sw3"); // cadeia de distribuição desce em degraus
+  acima("sw3", "olt2");
+  acima("sw3", "nb");
+  assert.ok(Math.abs(p.sw1.y - p.sw2.y) < 5, "as duas distribuições ligadas no core na mesma linha");
+  assert.deepEqual(pagina.erros, []);
+  assert.doesNotMatch(await pagina.evaluate(() => document.getElementById("erro").innerText), /Não foi possível/);
+  await pagina.context().close();
+});
+
+test("Organizar em anel: os 6 do anel num círculo, a OLT pendurada fica para fora; a escolha do modo é lembrada", async () => {
+  const anel = ["A", "B", "C", "D", "E", "F"];
+  const equipamentos = anel.map(n => ({ id: n.toLowerCase(), nome: "DISTR-" + n, tipo: "Switch" }))
+    .concat([{ id: "olt", nome: "OLT-C", tipo: "OLT" }, { id: "onu", nome: "ONU-C", tipo: "ONU" }]);
+  const conexoes = anel.map((n, i) => ({ de: n.toLowerCase(), para: anel[(i + 1) % anel.length].toLowerCase() }))
+    .concat([{ de: "c", para: "olt" }, { de: "olt", para: "onu" }]);
+  const pagina = await abrirPagina(navegador, site, { projetos: { "Anel": { equipamentos, conexoes } }, viewport: { width: 1400, height: 900 } });
+  await esperarDiagrama(pagina);
+  await organizarNoModo(pagina, "ANEL");
+  const p = await posicoes(pagina);
+  const ids = anel.map(n => n.toLowerCase());
+  const cx = ids.reduce((s, id) => s + p[id].x, 0) / ids.length, cy = ids.reduce((s, id) => s + p[id].y, 0) / ids.length;
+  const raio = id => Math.hypot(p[id].x - cx, p[id].y - cy);
+  const raios = ids.map(raio);
+  assert.ok(Math.max(...raios) - Math.min(...raios) < Math.max(...raios) * 0.2, "todos do anel à mesma distância do centro: " + raios.map(Math.round));
+  assert.ok(raio("olt") > Math.max(...raios) + 50, "OLT para fora do anel");
+  assert.ok(raio("onu") > raio("olt") + 50, "ONU mais para fora ainda");
+  // Vizinhos no anel ficam lado a lado no círculo (ângulos seguidos).
+  const ang = id => Math.atan2(p[id].y - cy, p[id].x - cx);
+  const ordem = ids.slice().sort((a, b) => ang(a) - ang(b));
+  const pos = id => ordem.indexOf(id);
+  ids.forEach((id, i) => { const d = Math.abs(pos(id) - pos(ids[(i + 1) % 6])); assert.ok(d === 1 || d === 5, id + " ao lado de " + ids[(i + 1) % 6]); });
+  assert.equal(await pagina.evaluate(() => localStorage.getItem("grafo-direcao")), "ANEL");
+  assert.deepEqual(pagina.erros, []);
+  await pagina.context().close();
+});

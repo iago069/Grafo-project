@@ -59,7 +59,8 @@
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return padrao;
     // Na grade não há eixo principal: vale o lado para onde o outro está mais longe.
     // Grade e grupos lado a lado: a porta vai para o lado de onde o vizinho está de fato.
-    var horizontal = direcao === "GRADE" || direcao === "LADO" ? Math.abs(dx) >= Math.abs(dy) : direcao === "TB"
+    // Anel: também para onde o vizinho está. Por camada: como o Cima → Baixo.
+    var horizontal = direcao === "GRADE" || direcao === "LADO" || direcao === "ANEL" ? Math.abs(dx) >= Math.abs(dy) : direcao === "TB" || direcao === "CAMADA"
       ? Math.abs(dy) < DISTANCIA_MINIMA_NO_EIXO && Math.abs(dx) > Math.abs(dy)
       : Math.abs(dx) >= DISTANCIA_MINIMA_NO_EIXO || Math.abs(dx) >= Math.abs(dy);
     if (horizontal) return dx > 0 ? "direita" : "esquerda";

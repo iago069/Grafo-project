@@ -880,7 +880,8 @@
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return padrao;
     // Na grade não há eixo principal: vale o lado para onde o outro está mais longe.
     // Grade e grupos lado a lado: a porta vai para o lado de onde o vizinho está de fato.
-    var horizontal = direcao === "GRADE" || direcao === "LADO" ? Math.abs(dx) >= Math.abs(dy) : direcao === "TB"
+    // Anel: também para onde o vizinho está. Por camada: como o Cima → Baixo.
+    var horizontal = direcao === "GRADE" || direcao === "LADO" || direcao === "ANEL" ? Math.abs(dx) >= Math.abs(dy) : direcao === "TB" || direcao === "CAMADA"
       ? Math.abs(dy) < DISTANCIA_MINIMA_NO_EIXO && Math.abs(dx) > Math.abs(dy)
       : Math.abs(dx) >= DISTANCIA_MINIMA_NO_EIXO || Math.abs(dx) >= Math.abs(dy);
     if (horizontal) return dx > 0 ? "direita" : "esquerda";
@@ -7146,6 +7147,8 @@
     // Grade: o layout do Graphviz acima só serve para medir os equipamentos.
     if (selDirecao.value === "GRADE" && posicionarEmGrade()) gerar();
     if (selDirecao.value === "LADO" && posicionarGruposLadoALado()) gerar();
+    if (selDirecao.value === "CAMADA" && posicionarPorCamada()) gerar();
+    if (selDirecao.value === "ANEL" && posicionarEmAnel()) gerar();
     arrumarDepoisDeOrganizar(); // rotas à mão saem; notas e desenhos longe vêm para perto
     gerar();
     if (alinharPortasDasPontas()) gerar();
@@ -7651,10 +7654,17 @@
       blocos.push(bl);
     }
 
-    // A parte principal primeiro; as outras partes grandes em prateleiras ao lado/abaixo.
-    // As pequenas (equipamento sem cabo, dupla solta) não ficam flutuando nos vãos entre
-    // as grandes: vão numa grade arrumada embaixo de tudo, as duplas e depois os
-    // sozinhos, em ordem de nome.
+    arrumarPartesNaFolha(blocos, ordem, somaX / n, somaY / n);
+    return true;
+  }
+
+  // Partes do diagrama (blocos {ids, pos, minX, minY, w, h}) na folha: a principal
+  // primeiro; as outras partes grandes em prateleiras ao lado/abaixo; as pequenas
+  // (equipamento sem cabo, dupla solta) numa grade arrumada embaixo de tudo, as duplas
+  // e depois os sozinhos, em ordem de nome. Grava eq.posicao; o conjunto fica centrado
+  // em (centroX, centroY). Usado pela estrela, pelas camadas e pelo anel.
+  function arrumarPartesNaFolha(blocos, ordem, centroX, centroY) {
+    var ENTRE_PARTES = 90;
     var grandes = blocos.filter(function (bl) { return bl.ids.length >= 3; });
     var pequenos = blocos.filter(function (bl) { return bl.ids.length < 3; });
     if (!grandes.length) { grandes = pequenos; pequenos = []; }
@@ -7681,7 +7691,7 @@
       total = { w: larguraGrade, h: yGrade };
     }
     blocos = grandes.concat(pequenos);
-    var origemX = somaX / n - total.w / 2, origemY = somaY / n - total.h / 2;
+    var origemX = centroX - total.w / 2, origemY = centroY - total.h / 2;
     blocos.forEach(function (bl) {
       bl.ids.forEach(function (id) {
         var eq = estado.equipamentos[ordem[id]];
@@ -7689,6 +7699,226 @@
         delete eq.deslocamento;
       });
     });
+  }
+
+  // ---- Base dos layouts "Por camada" e "Anel" -----------------------------------
+  // Tamanho de cada equipamento desenhado, vizinhos e partes ligadas entre si.
+  function medirParaLayout() {
+    var svg = elCanvas.querySelector(":scope > svg");
+    if (!svg || !vizInstancia) return null;
+    var tam = {}, ordem = {}, vizinhos = {}, somaX = 0, somaY = 0, n = 0;
+    estado.equipamentos.forEach(function (eq, i) {
+      var node = obterNodePorId(svg, eq.id), b;
+      try { b = node && node.getBBox(); } catch (e) { b = null; }
+      if (!b || !b.width) return;
+      tam[eq.id] = { w: b.width, h: b.height };
+      ordem[eq.id] = i;
+      vizinhos[eq.id] = [];
+      if (centrosBase[eq.id]) { somaX += centrosBase[eq.id].x; somaY += centrosBase[eq.id].y; n++; }
+    });
+    if (!n) return null;
+    estado.conexoes.forEach(function (c) {
+      if (!vizinhos[c.de] || !vizinhos[c.para] || c.de === c.para) return;
+      if (vizinhos[c.de].indexOf(c.para) < 0) vizinhos[c.de].push(c.para);
+      if (vizinhos[c.para].indexOf(c.de) < 0) vizinhos[c.para].push(c.de);
+    });
+    var partes = [], visto = {};
+    Object.keys(vizinhos).sort(function (a, b) { return ordem[a] - ordem[b]; }).forEach(function (id) {
+      if (visto[id]) return;
+      var parte = [], pilha = [id];
+      visto[id] = true;
+      while (pilha.length) {
+        var atual = pilha.pop();
+        parte.push(atual);
+        vizinhos[atual].forEach(function (v) { if (!visto[v]) { visto[v] = true; pilha.push(v); } });
+      }
+      partes.push(parte.sort(function (a, b) { return ordem[a] - ordem[b]; }));
+    });
+    return { tam: tam, ordem: ordem, vizinhos: vizinhos, partes: partes, centroX: somaX / n, centroY: somaY / n };
+  }
+  function aspasDot(t) { return '"' + String(t).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; }
+  // Só o layout (sem desenhar): { nome: {x, y} } com y para baixo.
+  function posicoesDoGraphviz(dot, motor) {
+    var json = JSON.parse(vizInstancia.renderString(dot, { format: "json", engine: motor || "dot" }));
+    var r = {};
+    (json.objects || []).forEach(function (o) {
+      if (!o.pos || !o.name) return;
+      var p = String(o.pos).split(",").map(Number);
+      r[o.name] = { x: p[0], y: -p[1] };
+    });
+    return r;
+  }
+  function blocoDaParte(ids, pos, tam) {
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    ids.forEach(function (id) {
+      var p = pos[id], t = tam[id];
+      minX = Math.min(minX, p.x - t.w / 2); maxX = Math.max(maxX, p.x + t.w / 2);
+      minY = Math.min(minY, p.y - t.h / 2); maxY = Math.max(maxY, p.y + t.h / 2);
+    });
+    return { ids: ids, pos: pos, minX: minX, minY: minY, w: maxX - minX, h: maxY - minY };
+  }
+  function noDot(id, t) { return "  " + aspasDot(id) + " [width=" + (t.w / 72).toFixed(3) + ", height=" + (t.h / 72).toFixed(3) + "];"; }
+
+  // ---- Por camada (função) -------------------------------------------------------
+  // Como se desenha rede de provedor: operadora / borda em cima, core, distribuição,
+  // acesso (OLT, rádio), clientes (ONU, CTO, câmera) e a infraestrutura (nobreak,
+  // retificador) embaixo. Camada larga quebra em linhas; quem é ligado fica perto.
+  function camadaDoEquipamento(eq, grau) {
+    var t = (String(eq.tipo || "") + " " + String(eq.nome || "")).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[_]+/g, " ");
+    if (/operadora|internet|nuvem|transito|\bix\b|ix\.?br|\bptt\b|upstream|\bbgp\b|borda|\bedge\b|\bvpls\b|\bcdn\b|\bpe\b/.test(t)) return 0;
+    if (/nobreak|\bups\b|retificador|\brps\b|\bxps\b|\bvolt\b|pop ?protect|bateria|ar condicionado|\bhvac\b|gerador/.test(t)) return 5;
+    if (/\bonu\b|\bont\b|\bcto\b|splitter|camera|\bcam\s?\d|\bnvr\b|cliente|\bcpe\b|conversor/.test(t)) return 4;
+    if (/\bolt\b|olt-|-olt|radio|\bptp\b|\bap\b|antena|\bpoe\b|acesso/.test(t)) return 3;
+    if (/firewall|\bcore\b|nucleo|\bbng\b|cgnat|concentrador|pppoe|\bmx\d|\basr\d|\bne\d0/.test(t)) return 1;
+    // RB/CCR: no núcleo quando liga muita coisa; com 1–2 cabos, é a RB do POP (acesso).
+    if (/roteador|router|mikrotik|\brb\b|\brb\d|\bccr/.test(t)) return grau >= 3 ? 1 : 3;
+    return 2; // switch, distribuição, DWDM, servidor e o que não deu para dizer
+  }
+  // Posições de uma parte ligada em camadas: { id: {x, y} }.
+  function camadasDaParte(ids, m) {
+    var camada = {};
+    ids.forEach(function (id) { camada[id] = camadaDoEquipamento(estado.equipamentos[m.ordem[id]], m.vizinhos[id].length); });
+    // Ordem de leitura: em largura a partir do topo (quem liga no mesmo fica junto).
+    var ordemBfs = {}, k = 0, fila = ids.slice().sort(function (a, b) { return camada[a] - camada[b] || m.vizinhos[b].length - m.vizinhos[a].length || m.ordem[a] - m.ordem[b]; });
+    var vistos = {}, inicio = fila.slice();
+    inicio.forEach(function (raiz) {
+      if (vistos[raiz]) return;
+      var f = [raiz];
+      vistos[raiz] = true;
+      while (f.length) {
+        var a = f.shift();
+        ordemBfs[a] = k++;
+        m.vizinhos[a].slice().sort(function (x, y) { return m.ordem[x] - m.ordem[y]; }).forEach(function (v) { if (!vistos[v]) { vistos[v] = true; f.push(v); } });
+      }
+    });
+    // O tipo dá a linha MÍNIMA (borda e core sempre no topo; OLT nunca acima da
+    // distribuição); daí para baixo cada um desce o quanto a ligação pede, como no
+    // Cima → Baixo. Clientes e infraestrutura não têm mínimo: ficam pendurados embaixo
+    // de quem os liga, em vez de irem todos para a última linha, longe do POP.
+    var porLinha = Math.max(6, Math.ceil(Math.sqrt(ids.length) * 1.7));
+    var linhaDe = {}, linha = 0;
+    [0, 1, 2, 3].forEach(function (c) {
+      if (!ids.some(function (id) { return camada[id] === c; })) return;
+      ids.forEach(function (id) { if (camada[id] === c) linhaDe[id] = linha; });
+      linha++;
+    });
+    var linhas = ["digraph G {", "  rankdir=TB; newrank=true; nodesep=0.9; ranksep=1.25; splines=false; pad=0;",
+      '  node [shape=box, fixedsize=true, label=""];'];
+    // Âncoras invisíveis em fila, uma por camada: o equipamento fica nela ou abaixo.
+    for (var a = 0; a < linha; a++) {
+      linhas.push("  " + aspasDot("__linha" + a) + ' [width=0.01, height=0.01, style=invis];');
+      if (a > 0) linhas.push("  " + aspasDot("__linha" + (a - 1)) + " -> " + aspasDot("__linha" + a) + " [style=invis];");
+    }
+    ids.forEach(function (id) {
+      linhas.push(noDot(id, m.tam[id]));
+      if (linhaDe[id] != null) linhas.push("  " + aspasDot("__linha" + linhaDe[id]) + " -> " + aspasDot(id) + " [style=invis, minlen=0];");
+    });
+    // Cabos de cima para baixo: da camada mais alta para a mais baixa; na mesma
+    // camada, de quem foi alcançado primeiro a partir do topo (a cadeia desce em degraus).
+    var vistosCabo = {};
+    estado.conexoes.forEach(function (c) {
+      var x = c.de, y = c.para;
+      if (camada[x] == null || camada[y] == null || x === y) return;
+      if (camada[x] > camada[y] || (camada[x] === camada[y] && ordemBfs[x] > ordemBfs[y])) { var tmp = x; x = y; y = tmp; }
+      if (vistosCabo[x + "\n" + y]) return;
+      vistosCabo[x + "\n" + y] = true;
+      linhas.push("  " + aspasDot(x) + " -> " + aspasDot(y) + " [weight=2];");
+    });
+    linhas.push("}");
+    var pos;
+    try { pos = posicoesDoGraphviz(linhas.join("\n"), "dot"); } catch (e) { console.error("Por camada: falha no layout.", e); pos = null; }
+    if (!pos || ids.some(function (id) { return !pos[id]; })) {
+      pos = {};
+      ids.forEach(function (id, i) { pos[id] = { x: (i % porLinha) * 260, y: Math.floor(i / porLinha) * 220 }; });
+    }
+    return pos;
+  }
+  function posicionarPorCamada() {
+    var m = medirParaLayout();
+    if (!m) return false;
+    var blocos = m.partes.map(function (ids) {
+      if (ids.length === 1) { var p1 = {}; p1[ids[0]] = { x: 0, y: 0 }; return blocoDaParte(ids, p1, m.tam); }
+      return blocoDaParte(ids, camadasDaParte(ids, m), m.tam);
+    });
+    arrumarPartesNaFolha(blocos, m.ordem, m.centroX, m.centroY);
+    return true;
+  }
+
+  // ---- Anel ----------------------------------------------------------------------
+  // Como se desenha um anel à mão: os equipamentos que fecham anel (o "núcleo": tira-se
+  // quem tem um cabo só até sobrar o que tem caminho de volta) ficam num círculo, na
+  // ordem em que se ligam; o que fica pendurado em cada um sai para fora, em leque, na
+  // fatia dele. Parte sem anel nenhum fica em camadas.
+  function anelDaParte(ids, m) {
+    if (ids.length < 3) return null;
+    var porOrdem = function (a, b) { return m.ordem[a] - m.ordem[b]; };
+    var nucleo = {};
+    ids.forEach(function (id) { nucleo[id] = true; });
+    for (var mudou = true; mudou;) {
+      mudou = false;
+      ids.forEach(function (id) {
+        if (nucleo[id] && m.vizinhos[id].filter(function (v) { return nucleo[v]; }).length <= 1) { nucleo[id] = false; mudou = true; }
+      });
+    }
+    var doAnel = ids.filter(function (id) { return nucleo[id]; });
+    if (doAnel.length < 3) return null;
+    // Ordem no círculo: em profundidade, indo sempre para o vizinho com menos saídas
+    // ainda livres (segue o anel em vez de cortar caminho pelas cordas).
+    var ordemAnel = [], visto = {};
+    function livres(id) { return m.vizinhos[id].filter(function (v) { return nucleo[v] && !visto[v]; }).length; }
+    function andar(id) {
+      visto[id] = true;
+      ordemAnel.push(id);
+      for (;;) {
+        var prox = m.vizinhos[id].filter(function (v) { return nucleo[v] && !visto[v]; })
+          .sort(function (a, b) { return livres(a) - livres(b) || porOrdem(a, b); })[0];
+        if (!prox) return;
+        andar(prox);
+      }
+    }
+    andar(doAnel.slice().sort(function (a, b) { return m.vizinhos[b].length - m.vizinhos[a].length || porOrdem(a, b); })[0]);
+    // Árvores penduradas: cada equipamento fora do anel fica atrás de quem o alcança primeiro.
+    var filhos = {}, prof = {}, fila = ordemAnel.slice();
+    ordemAnel.forEach(function (id) { prof[id] = 0; filhos[id] = []; });
+    while (fila.length) {
+      var atual = fila.shift();
+      m.vizinhos[atual].slice().sort(porOrdem).forEach(function (v) {
+        if (prof[v] != null) return;
+        prof[v] = prof[atual] + 1; filhos[v] = []; filhos[atual].push(v); fila.push(v);
+      });
+    }
+    var pesoCache = {};
+    function peso(id) {
+      if (pesoCache[id] == null) pesoCache[id] = filhos[id].length ? filhos[id].reduce(function (s, c) { return s + peso(c); }, 0) : 1;
+      return pesoCache[id];
+    }
+    var maiorW = 0, maiorH = 0;
+    ids.forEach(function (id) { maiorW = Math.max(maiorW, m.tam[id].w); maiorH = Math.max(maiorH, m.tam[id].h); });
+    var K = ordemAnel.length, fatia = 2 * Math.PI / K, celula = maiorW + 70, passo = maiorH + 170;
+    // Raio: o anel cabe no círculo, e cada fatia cabe as pontas dela já na primeira volta.
+    var raio = Math.max(260, K * celula / (2 * Math.PI));
+    ordemAnel.forEach(function (id) { if (filhos[id].length) raio = Math.max(raio, peso(id) * celula / fatia - passo); });
+    var pos = {};
+    function colocar(id, a0, a1) {
+      var meio = (a0 + a1) / 2, r = raio + prof[id] * passo;
+      pos[id] = { x: r * Math.cos(meio), y: r * Math.sin(meio) };
+      var total = filhos[id].reduce(function (s, c) { return s + peso(c); }, 0), a = a0;
+      filhos[id].forEach(function (c) { var b = a + (a1 - a0) * peso(c) / total; colocar(c, a, b); a = b; });
+    }
+    ordemAnel.forEach(function (id, i) {
+      var centro = -Math.PI / 2 + i * fatia;
+      colocar(id, centro - fatia / 2, centro + fatia / 2);
+    });
+    return ids.every(function (id) { return pos[id]; }) ? pos : null;
+  }
+  function posicionarEmAnel() {
+    var m = medirParaLayout();
+    if (!m) return false;
+    var blocos = m.partes.map(function (ids) {
+      if (ids.length === 1) { var p1 = {}; p1[ids[0]] = { x: 0, y: 0 }; return blocoDaParte(ids, p1, m.tam); }
+      return blocoDaParte(ids, anelDaParte(ids, m) || camadasDaParte(ids, m), m.tam);
+    });
+    arrumarPartesNaFolha(blocos, m.ordem, m.centroX, m.centroY);
     return true;
   }
 
@@ -8211,7 +8441,7 @@
 
   // Direção do layout: lembrada neste navegador e aplicada na hora
   // (antes só valia no próximo "Organizar").
-  try { if (/^(AUTO|CENTRO|LR|TB|GRADE|LADO)$/.test(localStorage.getItem("grafo-direcao"))) selDirecao.value = localStorage.getItem("grafo-direcao"); } catch (e) {}
+  try { if (/^(AUTO|CENTRO|LR|TB|GRADE|LADO|CAMADA|ANEL)$/.test(localStorage.getItem("grafo-direcao"))) selDirecao.value = localStorage.getItem("grafo-direcao"); } catch (e) {}
   selDirecao.addEventListener("change", function () {
     try { localStorage.setItem("grafo-direcao", selDirecao.value); } catch (e) {}
     if (estado.equipamentos.length) organizarDiagramaAutomaticamente();
