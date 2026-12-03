@@ -60,11 +60,45 @@
     // Na grade não há eixo principal: vale o lado para onde o outro está mais longe.
     // Grade e grupos lado a lado: a porta vai para o lado de onde o vizinho está de fato.
     // Anel: também para onde o vizinho está. Por camada: como o Cima → Baixo.
+    // Parte sem anel nenhum: o Anel a desenha em camadas, então as portas também.
+    if (direcao === "ANEL" && !parteTemAnel(origem.id)) direcao = "CAMADA";
     var horizontal = direcao === "GRADE" || direcao === "LADO" || direcao === "ANEL" ? Math.abs(dx) >= Math.abs(dy) : direcao === "TB" || direcao === "CAMADA"
       ? Math.abs(dy) < DISTANCIA_MINIMA_NO_EIXO && Math.abs(dx) > Math.abs(dy)
       : Math.abs(dx) >= DISTANCIA_MINIMA_NO_EIXO || Math.abs(dx) >= Math.abs(dy);
     if (horizontal) return dx > 0 ? "direita" : "esquerda";
     return dy > 0 ? "baixo" : "cima";
+  }
+
+  // A parte ligada do equipamento fecha algum anel? (sobra algo quando se tiram,
+  // repetidamente, os que têm um cabo só). Guardado enquanto os cabos não mudam.
+  var cacheAnel = { chave: null, comAnel: {} };
+  function parteTemAnel(id) {
+    var chave = estado.conexoes.map(function (c) { return c.de + ">" + c.para; }).join("|");
+    if (cacheAnel.chave !== chave) {
+      var viz = {};
+      estado.conexoes.forEach(function (c) {
+        if (c.de === c.para) return;
+        (viz[c.de] = viz[c.de] || {})[c.para] = true;
+        (viz[c.para] = viz[c.para] || {})[c.de] = true;
+      });
+      var grau = {}, fila = [];
+      Object.keys(viz).forEach(function (v) { grau[v] = Object.keys(viz[v]).length; if (grau[v] <= 1) fila.push(v); });
+      var fora = {};
+      while (fila.length) {
+        var v = fila.pop();
+        if (fora[v]) continue;
+        fora[v] = true;
+        Object.keys(viz[v]).forEach(function (u) { if (!fora[u] && --grau[u] <= 1) fila.push(u); });
+      }
+      // Quem sobrou espalha "tem anel" para toda a sua parte.
+      var comAnel = {}, pilha = Object.keys(viz).filter(function (v) { return !fora[v]; });
+      pilha.forEach(function (v) { comAnel[v] = true; });
+      while (pilha.length) {
+        Object.keys(viz[pilha.pop()]).forEach(function (u) { if (!comAnel[u]) { comAnel[u] = true; pilha.push(u); } });
+      }
+      cacheAnel = { chave: chave, comAnel: comAnel };
+    }
+    return !!cacheAnel.comAnel[id];
   }
 
   // Preenchido por gerarDot: por equipamento, as portas na ordem em que o

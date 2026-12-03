@@ -212,3 +212,41 @@ test("Organizar em anel: os 6 do anel num círculo, a OLT pendurada fica para fo
   assert.deepEqual(pagina.erros, []);
   await pagina.context().close();
 });
+
+// POP sem anel (RB → distribuição → 7 vizinhos, 3 cabos para a mesma OLT): no Anel e
+// no Por camada todos os vizinhos ficam numa linha só, embaixo, e as portas da
+// distribuição saem por baixo (antes o Anel punha as portas de lado e os cabos davam volta).
+test("Anel sem anel e Por camada: vizinhos numa linha só e portas embaixo da distribuição", async () => {
+  const equipamentos = [
+    { id: "rb", nome: "POP_RBM", tipo: "MikroTik", icone: "MIKROTIK.png" },
+    { id: "ar", nome: "POP_HVAC01", tipo: "Ar condicionado", icone: "AR.png" },
+    { id: "rps", nome: "POP_RPS", tipo: "Retificador", icone: "RETIFICADOR.png" },
+    { id: "d", nome: "POP_DISTR-133", tipo: "Switch", icone: "SWITCH.png" }
+  ];
+  const conexoes = [{ de: "rb", para: "ar", saida: "GE0/3" }, { de: "rb", para: "rps", saida: "GE0/2" }, { de: "rb", para: "d", saida: "GE0/0", chegada: "XE1/1/2" }];
+  for (let i = 1; i <= 5; i++) {
+    equipamentos.push({ id: "s" + i, nome: "POP-X" + i + "_DISTR-" + i, tipo: "Switch", icone: "SWITCH.png" });
+    conexoes.push({ de: "d", para: "s" + i, saida: (i < 3 ? "HE1/1/" : "XE1/1/") + i, chegada: "HE1/1" });
+  }
+  equipamentos.push({ id: "o1", nome: "POP_OLT-198", tipo: "OLT", icone: "OLT.png" }, { id: "o2", nome: "POP_OLT-199", tipo: "OLT", icone: "OLT.png" });
+  conexoes.push({ de: "d", para: "o1", saida: "XE1/1/10", chegada: "XE3/0" }, { de: "d", para: "o1", saida: "XE1/1/11", chegada: "XE1/0" },
+    { de: "d", para: "o1", saida: "XE1/1/47", chegada: "MGMT" }, { de: "d", para: "o2", saida: "XE1/1/4", chegada: "XE0/0" });
+  const pagina = await abrirPagina(navegador, site, { projetos: { "POP": { equipamentos, conexoes } }, viewport: { width: 1400, height: 900 } });
+  await esperarDiagrama(pagina);
+  for (const modo of ["ANEL", "CAMADA"]) {
+    await organizarNoModo(pagina, modo);
+    const p = await posicoes(pagina);
+    const linha = ["s1", "s2", "s3", "s4", "s5", "o1", "o2"].map(id => Math.round(p[id].y));
+    assert.ok(Math.max(...linha) - Math.min(...linha) < 5, modo + ": os 7 na mesma linha: " + linha);
+    assert.ok(linha[0] > p.d.y + 100 && p.d.y > p.rb.y + 100, modo + ": RB → distribuição → vizinhos, de cima para baixo");
+    const lados = await pagina.evaluate(() => {
+      const no = [...document.querySelectorAll("#canvas svg g.node")].find(g => g.textContent.includes("DISTR-133"));
+      const caixas = [...no.querySelectorAll("polygon")].filter(x => (x.getAttribute("stroke") || "none") !== "none" && x.getAttribute("stroke") !== "transparent").map(x => x.getBBox());
+      const meio = no.querySelector("image").getBBox();
+      return { embaixo: caixas.filter(b => b.y > meio.y + meio.height).length, total: caixas.length };
+    });
+    assert.equal(lados.embaixo, lados.total - 1, modo + ": só a porta da RB fica em cima");
+  }
+  assert.deepEqual(pagina.erros, []);
+  await pagina.context().close();
+});

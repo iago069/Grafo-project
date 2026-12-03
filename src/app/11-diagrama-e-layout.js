@@ -629,8 +629,11 @@
     // Grade: o layout do Graphviz acima só serve para medir os equipamentos.
     if (selDirecao.value === "GRADE" && posicionarEmGrade()) gerar();
     if (selDirecao.value === "LADO" && posicionarGruposLadoALado()) gerar();
-    if (selDirecao.value === "CAMADA" && posicionarPorCamada()) gerar();
-    if (selDirecao.value === "ANEL" && posicionarEmAnel()) gerar();
+    // Por camada e Anel: a 1ª vez mede com as portas do layout anterior; com as
+    // portas já no lado certo (outra largura), mede e arruma de novo. Sem isso o
+    // equipamento crescia, encostava no vizinho e era empurrado para fora da linha.
+    if (selDirecao.value === "CAMADA" && posicionarPorCamada()) { gerar(); if (posicionarPorCamada()) gerar(); }
+    if (selDirecao.value === "ANEL" && posicionarEmAnel()) { gerar(); if (posicionarEmAnel()) gerar(); }
     arrumarDepoisDeOrganizar(); // rotas à mão saem; notas e desenhos longe vêm para perto
     gerar();
     if (alinharPortasDasPontas()) gerar();
